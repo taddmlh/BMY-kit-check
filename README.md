@@ -29,7 +29,7 @@ The Crocell drums are made from **CrocellKit by DrumGizmo** ([drumgizmo.org](htt
 
 `kit/studio-2/` (Studio, an acoustic-style kit) is original: calculated by the physical simulations in `tools/studio/` (drum heads, shells, snare wires, cymbal plates). No recordings are used. Its tone balance was set against measurements of real kits (`targets.pkl`: numbers, not audio).
 
-`kit/drs-1/` is made from **DRSKit by DrumGizmo and DRSDrums**, and `kit/muldjord-1/` from **MuldjordKit3 by Lars Muldjord / DrumGizmo** (with a side stick from DRSKit), both licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed, some variations crafted, and rimshots made from the snare and rim recordings.
+`kit/drs-2/` is made from **DRSKit by DrumGizmo and DRSDrums**, and `kit/muldjord-2/` from **MuldjordKit3 by Lars Muldjord / DrumGizmo** (with a side stick from DRSKit), both licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed, some variations crafted, and rimshots made from the snare and rim recordings.
 
 ## Shared level
 Every kit plays the same rock beat at the same perceived loudness, 8 dB under GeneralUser GS Standard 1, so nothing needs limiting. Percussion sits 8 dB under GeneralUser's percussion. An app adds +8 dB once, for all of them. `tools/level.py` and `tools/loud.py` set the levels. Older `kit/` folders stay for people still on an older version.
