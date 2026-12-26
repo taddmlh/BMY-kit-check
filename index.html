@@ -28,8 +28,8 @@ header .row{margin-top:14px}.file input{position:absolute;opacity:0;width:1px;he
 </style>
 <header>
   <h1>BMY kit check</h1>
-  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell test</button><select id="preset" aria-label="Kit in this file"></select></div>
-  <p id="status" role="status">Loading the Crocell test…</p>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell kit</button><select id="preset" aria-label="Kit in this file"></select></div>
+  <p id="status" role="status">Loading the Crocell kit…</p>
 </header>
 
 <style>
@@ -128,6 +128,8 @@ const PATS = [
   { n: 'Half time', bpm: 142, p: { ch: '5.3.4.3.5.3.4.3.', sn: '........6.....1.', kk: '5.....4...5.....' } },
   { n: 'Shuffle', bpm: 104, p: { ch: '5.34.35.34.3', sn: '..15.1..15.1', kk: '5....45.....' } },
   { n: 'Tom groove', bpm: 108, p: { ch: '4...4...4...4...', sn: '....5.......5..1', tf: '4.33..3.4.33..3.', kk: '5.....4.5.......' } },
+  { n: 'Ride groove', bpm: 118, p: { rd: '5.3.4.3.5.3.4.33', rm: '....5.......5...', sn: '.......1.1.....1', kk: '5..4..5...4.....' } },
+  { n: 'Side stick ballad', bpm: 72, p: { ch: '4.2.3.2.4.2.3.2.', oh: '..............3.', ss: '....4.......4..2', kk: '5......34.......' } },
   { n: 'Hat run', bpm: 100, p: { ch: '4444444444444444' } },
   { n: 'Snare ghosts', bpm: 92, p: { sn: '5111511151115111', kk: '4.......4.......' } }];
 const F16 = [
@@ -139,7 +141,7 @@ const F16 = [
 const F12 = [
   { n: 'Snare build', from: 0, p: { sn: '112223344566', kk: '4..4..4..4..' } }, { n: 'Round the toms', from: 0, p: { sn: '534.........', th: '...534......', tm: '......534...', tf: '.........546', kk: '4..4..4..4..' } },
   { n: 'Half bar', from: 6, p: { sn: '......534...', tf: '.........546', kk: '......4.....' } }, { n: 'Hands and feet', from: 0, p: { sn: '5..5..5..5..', tf: '.4..4..4..5.', kk: '..5..5..5..5' } }, { n: 'Last beat', from: 9, p: { sn: '.........356' } }];
-const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'] };
+const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'], rm: ['sn'], ss: ['rm', 'sn'] };
 
 const P = new SF2.Player();
 const st = { pat: 0, rr: true, human: true, every: 4, fill: 'turn', bpm: 112, feel: 100, vol: 70, pv: 82, trim: {}, sound: 'sn' };
@@ -149,11 +151,12 @@ let font = null, Z = [], fname = '', kit = [], by = {}, playing = false, timer =
 function status(t, bad) { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; }
 async function demo() {
   try {
-    status('Loading the Crocell test…');
-    const r = await fetch('crocell-test.sf2'); if (!r.ok) throw new Error('The Crocell test could not be loaded (' + r.status + '). You can still open a file.');
+    status('Loading the Crocell kit…');
+    const r = await fetch('crocell.sf2'); if (!r.ok) throw new Error('The Crocell kit could not be loaded (' + r.status + '). You can still open a file.');
     const rd = r.body.getReader(), parts = []; let n = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; status('Loading the Crocell test: ' + (n / 1e6).toFixed(1) + ' MB'); }
-    open(await new Blob(parts).arrayBuffer(), 'Crocell round-robin test');
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; status(`Loading the Crocell kit: ${(n / 1e6).toFixed(0)} of 55 MB`); }
+    const all = new Blob(parts); open(await all.arrayBuffer(), 'Crocell round-robin kit');
+    if (window.caches) caches.open('kc-sounds-v2').then(c => c.put('crocell.sf2', new Response(all))).catch(() => { });   // for offline use
   } catch (e) { status(e.message, true); }
 }
 function open(buf, name) {
@@ -187,7 +190,7 @@ function next(s) {                                              // which note a 
 }
 const sub = id => by[id] ? id : (BACK[id] || []).find(x => by[x]);
 function barOf(fill) {
-  const P0 = PATS[st.pat], n = P0.p.ch ? P0.p.ch.length : P0.p.sn.length, out = {}; let miss = new Set();
+  const P0 = PATS[st.pat], n = Object.values(P0.p)[0].length, out = {}; let miss = new Set();
   const put = (id, i, l) => { const q = sub(id); if (!q) { miss.add(id); return; } if (q !== id) miss.add(id); out[q] = out[q] || Array(n).fill(0); out[q][i] = Math.max(out[q][i], l); };
   const F = n === 12 ? F12 : F16, f = fill ? F[st.fill === 'turn' ? turn++ % F.length : +st.fill] : null;
   for (const [src, a, b] of [[P0.p, 0, f ? f.from : n], [f ? f.p : {}, f ? f.from : n, n]]) for (const id in src) for (let i = a; i < b; i++) if (src[id][i] !== '.') put(id, i, +src[id][i]);
@@ -233,7 +236,7 @@ function draw(b = cur) {
 $('pats').innerHTML = PATS.map((p, i) => `<button id="pat${i}" data-i="${i}">${p.n}</button>`).join('');
 function patUI() { PATS.forEach((p, i) => $('pat' + i).setAttribute('aria-pressed', i === st.pat)); }
 $('pats').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } };
-function fills() { const F = PATS[st.pat].p.ch && PATS[st.pat].p.ch.length === 12 ? F12 : F16; $('fill').innerHTML = '<option value="turn">All fills in turn</option>' + F.map((f, i) => `<option value="${i}">${f.n}</option>`).join(''); $('fill').value = st.fill; }
+function fills() { const F = Object.values(PATS[st.pat].p)[0].length === 12 ? F12 : F16; $('fill').innerHTML = '<option value="turn">All fills in turn</option>' + F.map((f, i) => `<option value="${i}">${f.n}</option>`).join(''); $('fill').value = st.fill; }
 function knobs() {
   const buses = [...new Set(kit.filter(s => !s.extra).map(s => s.bus))], sg = v => (v > 0 ? '+' : '') + v + ' dB';
   const K = [['bpm', 'Tempo', 50, 200, 1, st.bpm, v => v + ' BPM'], ['feel', 'Playing strength', 40, 125, 1, st.feel, v => v + '%'], ['vol', 'Volume', 0, 100, 1, st.vol, v => v + '%'], ...buses.map(b => ['t:' + b, b + ' level', -18, 12, 1, st.trim[b] || 0, sg])];

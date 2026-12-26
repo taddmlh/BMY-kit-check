@@ -1,11 +1,10 @@
 // Keeps the app on the device so it opens without internet.
 // Page and code: fetched fresh when online, saved copy when not. Test sounds and fonts: kept once fetched.
-// If crocell-test.sf2 changes, bump SOUNDS.
-const APP = 'kc-app-v1', SOUNDS = 'kc-sounds-v1';
+// If crocell.sf2 changes, bump SOUNDS here and in index.html.
+const APP = 'kc-app-v2', SOUNDS = 'kc-sounds-v2';
 const FILES = ['./', 'sf2.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(APP); await Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})));
-  const s = await caches.open(SOUNDS); if (!(await s.match('crocell-test.sf2'))) s.add('crocell-test.sf2').catch(() => {});
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
