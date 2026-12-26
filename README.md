@@ -21,4 +21,6 @@ SoundFonts you open stay on your device. Nothing is uploaded.
 There is no build step. For each release, raise the version in **both** `version.json` and `index.html` (`VERSION`), then push to `main`. GitHub Pages updates in a few minutes, and the app's Update button lights up.
 
 ## Credits
-The built-in kit is made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
+The Crocell drums are made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
+
+`kit/percussion-1/` (61 General MIDI sounds) is made from **GeneralUser GS by S. Christian Collins**. Modified: level-matched and trimmed, with crafted variations.

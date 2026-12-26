@@ -24,12 +24,13 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--on)}
 
 <style>
 header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#ver{color:var(--soft);margin-right:auto;padding-top:6px;white-space:nowrap}@media(max-width:480px){.top{gap:6px 9px}.top h1{font-size:26px}#ver{font-size:14px}}#update.new{background:var(--on);border-color:var(--on);color:#06202b;font-weight:600}#upmsg{margin:8px 0 0}#upmsg:empty{display:none}.file input{position:absolute;opacity:0;width:1px;height:1px}.file{display:inline-flex;align-items:center;background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
-#status{margin:12px 0 0}#status.bad{color:var(--bad)}#preset{max-width:100%}
+#status{margin:12px 0 0}#status.bad{color:var(--bad)}#preset{max-width:100%}#multi{margin-top:14px}#multi p{margin:0 0 -6px}
 </style>
 <header>
   <div class="top"><h1>BMY kit check</h1><span id="ver"></span><button id="update">Update</button></div>
   <p id="upmsg" role="status"></p>
-  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell kit</button><select id="preset" aria-label="Kit in this file"></select></div>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo2">Percussion</button></div>
+  <div id="multi" hidden><p>Kits in this file:</p><div class="row"><span id="pbtn" class="row"></span><select id="preset" aria-label="Kit in this file"></select></div></div>
   <p id="status" role="status">Loading the Crocell kit…</p>
 </header>
 
@@ -167,10 +168,12 @@ let font = null, Z = [], fname = '', kit = [], by = {}, playing = false, timer =
 function status(t, bad) { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; }
 // The built-in kit is one .sf2 cut into 4 MB pieces, so a dropped connection costs one piece and not the whole file.
 // Finished pieces are kept on the device: a second try carries on, and the kit opens offline. New kit = new folder name.
-const KIT = { dir: 'kit/crocell-1/', store: 'kitcheck-crocell-1', bytes: 54691450, piece: 4194304 };
+const PIECE = 4194304, KITS = {
+  crocell: { dir: 'kit/crocell-1/', store: 'kitcheck-crocell-1', bytes: 54691450, name: 'Crocell drums' },
+  percussion: { dir: 'kit/percussion-1/', store: 'kitcheck-percussion-1', bytes: 19639812, name: 'Percussion' } };
 let loading = false;
-async function piece(i, store) {
-  const url = KIT.dir + String(i).padStart(2, '0') + '.bin', size = Math.min(KIT.piece, KIT.bytes - i * KIT.piece);
+async function piece(KIT, i, store) {
+  const url = KIT.dir + String(i).padStart(2, '0') + '.bin', size = Math.min(PIECE, KIT.bytes - i * PIECE);
   const good = b => b && b.byteLength === size;
   if (store) { const hit = await store.match(url).catch(() => null), b = hit && await hit.arrayBuffer().catch(() => null); if (good(b)) return b; }
   for (let n = 0; ; n++) try {
@@ -179,26 +182,27 @@ async function piece(i, store) {
     if (store) store.put(url, new Response(b.slice(0))).catch(() => { }); return b;
   } catch (e) { if (n >= 3) throw e; await new Promise(k => setTimeout(k, 600 * (n + 1))); }
 }
-async function demo() {
-  if (loading) return; loading = true;
-  const count = Math.ceil(KIT.bytes / KIT.piece), mb = n => Math.round(n / 1e6); let done = 0;
+async function demo(which) {
+  if (loading) return; loading = true; const KIT = KITS[which];
+  const count = Math.ceil(KIT.bytes / PIECE), mb = n => Math.round(n / 1e6); let done = 0;
   try {
-    status('Loading the Crocell kit…');
+    status(`Loading ${KIT.name}…`);
     const store = window.caches ? await caches.open(KIT.store).catch(() => null) : null, all = new Uint8Array(KIT.bytes); let next = 0;
-    await Promise.all([0, 1, 2].map(async () => { while (next < count) { const i = next++, b = await piece(i, store); all.set(new Uint8Array(b), i * KIT.piece); done += b.byteLength; status(`Loading the Crocell kit: ${mb(done)} of ${mb(KIT.bytes)} MB`); } }));
-    open(all.buffer, 'Crocell round-robin kit');
-    if (window.caches) for (const k of await caches.keys()) if ((k.startsWith('kitcheck-') && k !== KIT.store) || k.startsWith('kc-sounds')) caches.delete(k);
-  } catch (e) { status(`The Crocell kit stopped loading at ${mb(done)} of ${mb(KIT.bytes)} MB (${e.message}). Tap Crocell kit to carry on from there.`, true); }
+    await Promise.all([0, 1, 2].map(async () => { while (next < count) { const i = next++, b = await piece(KIT, i, store); all.set(new Uint8Array(b), i * PIECE); done += b.byteLength; status(`Loading ${KIT.name}: ${mb(done)} of ${mb(KIT.bytes)} MB`); } }));
+    open(all.buffer, KIT.name);
+    if (window.caches) for (const k of await caches.keys()) if ((k.startsWith('kitcheck-') && !Object.values(KITS).some(x => x.store === k)) || k.startsWith('kc-sounds')) caches.delete(k);
+  } catch (e) { status(`${KIT.name} stopped loading at ${mb(done)} of ${mb(KIT.bytes)} MB (${e.message}). Tap ${KIT.name} to carry on from there.`, true); }
   loading = false;
 }
 function open(buf, name) {
   const f = SF2.parse(buf); if (!f.presets.length) throw new Error('This file has no kits in it.');
   font = f; fname = name;
   $('preset').innerHTML = f.presets.map(p => `<option value="${p.i}">${esc(p.name)} (${p.bank === 128 ? 'drums' : 'bank ' + p.bank}, ${p.prog})</option>`).join('');
-  $('preset').hidden = f.presets.length < 2; choose(f.presets[0].i);
+  const few = f.presets.length < 7;                         // a few kits: a button each; many: the menu
+  $('multi').hidden = f.presets.length < 2; $('preset').hidden = few; $('pbtn').innerHTML = few ? f.presets.map(p => `<button data-i="${p.i}">${esc(p.name)}</button>`).join('') : ''; choose(f.presets[0].i);
 }
 function choose(i) {
-  stop(); halt(); $('preset').value = i; Z = font.preset(+i); P.load(font, Z);
+  stop(); halt(); $('preset').value = i; for (const b of $('pbtn').children) b.setAttribute('aria-pressed', b.dataset.i == i); Z = font.preset(+i); P.load(font, Z);
   const has = k => pick(Z, k, 82).length > 0, perc = has(82) && (!has(38) || (has(88) && !has(108)));   // the percussion preset also carries plain drums
   const list = (perc ? PERC.concat(has(38) ? DRUMS.map(s => ({ ...s, hid: [], want: 1 })) : []) : DRUMS).filter(s => has(s.key)).map(s => ({ ...s, keys: [s.key, ...s.hid.filter(has)] }));
   const used = new Set(list.flatMap(s => s.keys)), std = !perc && list.length;
@@ -279,7 +283,7 @@ $('go').onclick = () => kit.length && (playing ? stop() : play());
 $('fillnow').onclick = async () => { if (!kit.length) return; wantFill = true; if (!playing) await play(); };
 for (const k of ['rr', 'human']) $(k).onclick = () => { st[k] = !st[k]; $(k).setAttribute('aria-pressed', st[k]); };
 $('every').onchange = e => st.every = +e.target.value; $('fill').onchange = e => st.fill = e.target.value;
-$('demo').onclick = demo; $('preset').onchange = e => choose(e.target.value);
+$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); }; $('preset').onchange = e => choose(e.target.value);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; status('Opening ' + f.name + '…'); try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); halt(); } });
@@ -412,7 +416,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.7';                                          // keep the same as version.json
+const VERSION = '1.8';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
@@ -443,7 +447,7 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } cat
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 function boot(d) { if (d && d.trim) Object.assign(st, d); { const f = st.fx;                                              // settings saved by 1.4 (one room amount) and 1.5 (one wet/dry slider)
-    if (f.wet === undefined) { if (f.mix === undefined) { f.mix = f.room / 2; f.room = 35; } const m = f.mix / 100 * Math.PI / 2; f.dry = Math.round(100 * Math.sqrt(Math.max(0, Math.cos(m)))); f.wet = Math.round(100 * Math.sqrt(Math.sin(m))); delete f.mix; } } for (const k in st.trim) P.trim[k] = st.trim[k]; $('rr').setAttribute('aria-pressed', st.rr); $('human').setAttribute('aria-pressed', st.human); $('every').value = st.every; fxUI(); patUI(); fills(); knobs(); demo(); }
+    if (f.wet === undefined) { if (f.mix === undefined) { f.mix = f.room / 2; f.room = 35; } const m = f.mix / 100 * Math.PI / 2; f.dry = Math.round(100 * Math.sqrt(Math.max(0, Math.cos(m)))); f.wet = Math.round(100 * Math.sqrt(Math.sin(m))); delete f.mix; } } for (const k in st.trim) P.trim[k] = st.trim[k]; $('rr').setAttribute('aria-pressed', st.rr); $('human').setAttribute('aria-pressed', st.human); $('every').value = st.every; fxUI(); patUI(); fills(); knobs(); demo('crocell'); }
 boot(saved);
 window.__t = { P, st, get kit() { return kit; }, get cur() { return cur; }, barOf };
 }
