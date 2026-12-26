@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>BMY kit check</title>
+<meta name="claude:search" content="A drum SoundFont tester and mini drum machine. Open an .sf2 file, tap through every sample, layer and variation, play drum pads for each variation or cycle through them, see the velocity curve against a target, play drum patterns with fills, switch round robin on and off, and read a pass or fail check list. Dark step-sequencer look with coloured drum lanes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kit Check"><meta name="theme-color" content="#0c0c0e">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0e;--panel:#17171a;--cell:#1f1f23;--cell2:#29292e;--ink:#f1f0ee;--soft:#a9a8ad;--line:#35353b;--on:#46b8e8;--ok:#58c47a;--bad:#ff6b5e;--warn:#f0b83c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow Semi Condensed","Avenir Next Condensed","Arial Narrow",sans-serif;overflow-x:clip}
+section,header{padding:22px max(16px,calc((100vw - 1080px)/2))}section{border-top:1px solid var(--line)}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:600}h2{font-size:23px;line-height:1.15;margin:0 0 10px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch;color:var(--soft)}
+button,select,.file{font:inherit;color:var(--ink);background:var(--cell);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:6px 16px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{border-color:var(--on);color:var(--on);background:#46b8e81c}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid var(--on);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--on)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header .row{margin-top:14px}.file input{position:absolute;opacity:0;width:1px;height:1px}.file{display:inline-flex;align-items:center;background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
+#status{margin:12px 0 0}#status.bad{color:var(--bad)}#preset{max-width:100%}
+</style>
+<header>
+  <h1>BMY kit check</h1>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell test</button><select id="preset" aria-label="Kit in this file"></select></div>
+  <p id="status" role="status">Loading the Crocell test…</p>
+</header>
+
+<style>
+#grid{display:grid;gap:4px;margin:14px 0}
+.lane{display:grid;grid-template-columns:76px minmax(0,1fr) 46px;gap:8px;align-items:center;height:27px}
+.lane b{font-weight:500;font-size:15px;white-space:nowrap}
+.cells{display:grid;gap:2px;height:100%}.cells i{background:var(--cell);display:grid;place-items:center;overflow:hidden}.cells i.beat{background:var(--cell2)}.cells i.now{background:#4a4a52}
+.cells i::after{content:"";width:calc(4px + var(--s)*3px);height:calc(4px + var(--s)*3px);max-width:96%;border-radius:4px;background:var(--c);display:var(--d,none)}
+.cells i.now::after{filter:brightness(1.5)}
+.lamps{display:flex;gap:3px}.lamps u{width:6px;height:6px;border-radius:50%;background:var(--line)}.lamps u.lit{background:var(--c)}
+#go{min-width:112px;background:var(--on);border-color:var(--on);color:#06202b;font-weight:600}
+.knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 24px;margin-top:12px}
+.knobs label{display:grid;grid-template-columns:1fr auto;color:var(--soft)}.knobs output{color:var(--ink);font-variant-numeric:tabular-nums}.knobs input{grid-column:1/-1}
+#sub{margin:10px 0 0;color:var(--warn)}#sub:empty{display:none}
+</style>
+<section>
+  <h2>Patterns and fills</h2>
+  <div class="row" id="pats"></div>
+  <div id="grid" aria-hidden="true"></div>
+  <div class="row">
+    <button id="go">Play</button><button id="fillnow">Fill now</button>
+    <button id="rr" aria-pressed="true">Round robin</button><button id="human" aria-pressed="true">Human feel</button>
+    <select id="every" aria-label="How often fills play"><option value="4">Fill every 4 bars</option><option value="2">Fill every 2 bars</option><option value="0">No fills</option></select>
+    <select id="fill" aria-label="Which fill"></select>
+  </div>
+  <p id="sub"></p>
+  <div class="knobs" id="knobs"></div>
+</section>
+
+<style>
+#pads{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:14px 0}
+#pads button{min-height:104px;border-radius:10px;padding:10px;display:grid;align-content:space-between;text-align:left;background:var(--cell);border:2px solid var(--c);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pads b{font-size:21px;line-height:1.1;font-weight:600}#pads span{font-size:14px;color:var(--soft)}
+#pads .cyc{background:var(--c);color:#0c0c0e}#pads .cyc span{color:#0c0c0e}#pads button.hit{background:var(--ink);color:#0c0c0e}#pads .hit span{color:#0c0c0e}
+.vel{display:grid;grid-template-columns:1fr auto;color:var(--soft);max-width:520px}.vel output{color:var(--ink);font-variant-numeric:tabular-nums}.vel input{grid-column:1/-1}
+</style>
+<section>
+  <h2>Pads</h2>
+  <p>Choose a sound, then tap one variation, or tap Cycle to step through them in order. You can play along with a pattern.</p>
+  <div class="row" id="psounds"></div>
+  <div id="pads"></div>
+  <label class="vel">Pad velocity<output id="pvo"></output><input id="pv" type="range" min="1" max="127" value="82"></label>
+</section>
+
+<style>
+#sounds{margin:12px 0}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}
+#chart{display:block;width:100%;height:320px;background:var(--panel);touch-action:pan-y;cursor:crosshair}#chart text{fill:var(--soft);font-size:13px}
+#read{font-size:21px;color:var(--ink);margin:12px 0;min-height:1.5em;font-variant-numeric:tabular-nums}
+#wave{display:grid;gap:4px;margin-top:12px}
+.wr{display:grid;grid-template-columns:52px repeat(var(--n),minmax(0,1fr));gap:3px;align-items:center}.wr button{padding:0;border-radius:4px;height:46px;border:0;background:var(--panel);overflow:hidden}.wr button:active{background:var(--cell2)}
+.wr svg{width:100%;height:100%;display:block}.wr span{font-size:13px;color:var(--soft);text-align:center;overflow-wrap:normal}.wr .nm{text-align:left;color:var(--ink);font-size:14px;line-height:1.15}
+</style>
+<section>
+  <h2>Velocity and samples</h2>
+  <p>Choose a sound, then tap anywhere on the chart to play it at that velocity. 0 dB is the hardest hit.</p>
+  <div class="row" id="sounds"></div>
+  <svg id="chart" role="img" aria-label="Loudness against velocity"></svg>
+  <p id="read" role="status"></p>
+  <div class="row"><button id="sweep" aria-pressed="false">Loop soft to hard</button><button id="run" aria-pressed="false">Loop variations in turn</button><button id="ref" aria-pressed="false">Loop one sample</button><select id="var" aria-label="Which variation the chart plays"></select></div>
+  <div id="wave"></div>
+</section>
+
+<style>
+#checks{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 32px}
+#checks li{border-top:1px solid var(--line);padding:11px 0 11px 30px;position:relative;color:var(--soft)}#checks strong{display:block;font-weight:600;color:var(--ink)}
+#checks li::before{content:"✓";position:absolute;left:2px;color:var(--ok);font-weight:600}#checks .bad::before{content:"✕";color:var(--bad)}#checks .warn::before{content:"!";color:var(--warn);left:6px}
+textarea{width:100%;height:150px;font:14px/1.4 inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:10px;margin-top:10px}
+</style>
+<section>
+  <h2 id="verdict">Checks</h2>
+  <p>Loudness is worked out from the file's own samples and settings, the same way this page plays them. Apple's sampler in BMY may still behave differently.</p>
+  <ul id="checks"></ul>
+  <div class="row"><button id="copy">Copy report</button></div>
+  <textarea id="report" aria-label="Report text" readonly hidden></textarea>
+</section>
+<section><p id="credit"></p></section>
+
+<script src="sf2.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const { pick, level, shape, db } = SF2;
+// ---------- the BMY kit standard ----------
+const RED = '#e0383a', BLUE = '#4a86f0', SKY = '#62b0ec', ORANGE = '#f28a2c', YELLOW = '#e9c832', PURPLE = '#a765d0', GREEN = '#3fb95c';
+const D = (id, name, key, hid, c, bus, want = hid.length + 1) => ({ id, name, key, hid, c, bus, want });
+const DRUMS = [
+  D('cr', 'Crash', 49, [105], YELLOW, 'Cymbals'), D('rd', 'Ride', 51, [98, 99], YELLOW, 'Cymbals'), D('oh', 'Open hat', 46, [102, 103], ORANGE, 'Hats'), D('ch', 'Closed hat', 42, [88, 89, 90, 91], ORANGE, 'Hats'),
+  D('sn', 'Snare', 38, [92, 93, 94, 95], BLUE, 'Snare'), D('rm', 'Rimshot', 40, [104], SKY, 'Snare'), D('ss', 'Side stick', 37, [100, 101], SKY, 'Snare'), D('kk', 'Kick', 36, [96, 97], RED, 'Kick'),
+  D('th', 'High tom', 48, [106], PURPLE, 'Toms'), D('tm', 'Mid tom', 47, [107], PURPLE, 'Toms'), D('tf', 'Floor tom', 43, [108], PURPLE, 'Toms')];
+const PERC = [D('sh', 'Shaker', 82, [88, 89, 90], GREEN, 'Percussion'), D('tb', 'Tambourine', 54, [91, 92, 93], GREEN, 'Percussion'), D('cb', 'Cabasa', 69, [94, 95, 96], GREEN, 'Percussion'), D('cm', 'Conga mute', 62, [97, 98], GREEN, 'Percussion'), D('co', 'Conga open', 63, [99, 100], GREEN, 'Percussion'), D('cl', 'Conga low', 64, [101, 102], GREEN, 'Percussion'), D('bh', 'Bongo high', 60, [103, 104], GREEN, 'Percussion'), D('bl', 'Bongo low', 61, [105, 106], GREEN, 'Percussion')];
+const LV = [28, 46, 66, 82, 102, 116], NAMES = ['Ghost', 'Soft', 'Normal 1', 'Normal 2', 'Accent 1', 'Accent 2'], target = v => 36 * Math.log10(v / 82), STD1 = db(.13355), TOP = target(127), full = v => target(v) - TOP;   // chart: 0 dB = target level at velocity 127
+// ---------- patterns: 1 ghost to 6 top accent ----------
+const PATS = [
+  { n: 'Rock', bpm: 112, p: { ch: '5.3.4.3.5.3.4.3.', sn: '....5.......5...', kk: '5.......5.4.....' } },
+  { n: 'Funk 16ths', bpm: 98, p: { ch: '53434353434353.3', oh: '..............4.', sn: '....5..1.1..5..1', kk: '5..4...3..5.....' } },
+  { n: 'Half time', bpm: 142, p: { ch: '5.3.4.3.5.3.4.3.', sn: '........6.....1.', kk: '5.....4...5.....' } },
+  { n: 'Shuffle', bpm: 104, p: { ch: '5.34.35.34.3', sn: '..15.1..15.1', kk: '5....45.....' } },
+  { n: 'Tom groove', bpm: 108, p: { ch: '4...4...4...4...', sn: '....5.......5..1', tf: '4.33..3.4.33..3.', kk: '5.....4.5.......' } },
+  { n: 'Hat run', bpm: 100, p: { ch: '4444444444444444' } },
+  { n: 'Snare ghosts', bpm: 92, p: { sn: '5111511151115111', kk: '4.......4.......' } }];
+const F16 = [
+  { n: 'Snare build', from: 0, p: { sn: '1122223333445566', kk: '4...4...4...4...' } },
+  { n: 'Round the toms', from: 0, p: { sn: '5344............', th: '....5344........', tm: '........5344....', tf: '............5456', kk: '4...4...4...4...' } },
+  { n: 'Half bar', from: 8, p: { sn: '........5.45....', th: '...........4....', tf: '............5456', kk: '..........4.....' } },
+  { n: 'Hands and feet', from: 0, p: { sn: '5..4..5..4..5.6.', tf: '.4..5..4..5..5..', kk: '..5..5..5..5...5' } },
+  { n: 'Last beat', from: 12, p: { sn: '............1356' } }];
+const F12 = [
+  { n: 'Snare build', from: 0, p: { sn: '112223344566', kk: '4..4..4..4..' } }, { n: 'Round the toms', from: 0, p: { sn: '534.........', th: '...534......', tm: '......534...', tf: '.........546', kk: '4..4..4..4..' } },
+  { n: 'Half bar', from: 6, p: { sn: '......534...', tf: '.........546', kk: '......4.....' } }, { n: 'Hands and feet', from: 0, p: { sn: '5..5..5..5..', tf: '.4..4..4..5.', kk: '..5..5..5..5' } }, { n: 'Last beat', from: 9, p: { sn: '.........356' } }];
+const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'] };
+
+const P = new SF2.Player();
+const st = { pat: 0, rr: true, human: true, every: 4, fill: 'turn', bpm: 112, feel: 100, vol: 70, pv: 82, trim: {}, sound: 'sn' };
+let font = null, Z = [], fname = '', kit = [], by = {}, playing = false, timer = 0, bar = 0, step = 0, nextT = 0, cur = null, wantFill = false, turn = 0, crash = false, last = {}, evq = [], runT = 0, mark = null, auto = 1;
+
+// ---------- loading ----------
+function status(t, bad) { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; }
+async function demo() {
+  try {
+    status('Loading the Crocell test…');
+    const r = await fetch('crocell-test.sf2'); if (!r.ok) throw new Error('The Crocell test could not be loaded (' + r.status + '). You can still open a file.');
+    const rd = r.body.getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; status('Loading the Crocell test: ' + (n / 1e6).toFixed(1) + ' MB'); }
+    open(await new Blob(parts).arrayBuffer(), 'Crocell round-robin test');
+  } catch (e) { status(e.message, true); }
+}
+function open(buf, name) {
+  const f = SF2.parse(buf); if (!f.presets.length) throw new Error('This file has no kits in it.');
+  font = f; fname = name;
+  $('preset').innerHTML = f.presets.map(p => `<option value="${p.i}">${esc(p.name)} (${p.bank === 128 ? 'drums' : 'bank ' + p.bank}, ${p.prog})</option>`).join('');
+  $('preset').hidden = f.presets.length < 2; choose(f.presets[0].i);
+}
+function choose(i) {
+  stop(); halt(); $('preset').value = i; Z = font.preset(+i); P.load(font, Z);
+  const has = k => pick(Z, k, 82).length > 0, perc = has(82) && !has(38);
+  const list = (perc ? PERC : DRUMS).filter(s => has(s.key)).map(s => ({ ...s, keys: [s.key, ...s.hid.filter(has)] }));
+  const used = new Set(list.flatMap(s => s.keys)), std = !perc && list.length;
+  const extra = []; for (let k = 0; k < 128; k++) if (!used.has(k) && has(k)) extra.push(k);
+  kit = list.concat(extra.map(k => { const p = PERC.find(s => s.key === k); return { id: 'n' + k, name: p ? p.name : 'Note ' + k, key: k, keys: [k], hid: [], want: 1, c: GREEN, bus: 'Percussion', extra: true }; }));
+  by = Object.fromEntries(kit.map(s => [s.id, s])); last = {};
+  if (!kit.length) return status('No sounds were found in this kit.', true);
+  if (!by[st.sound]) st.sound = kit[0].id;
+  let pk = 0; for (const s of kit) for (const v of [82, 116]) { const z = pick(Z, s.key, v); if (z.length) pk = Math.max(pk, shape(font, z).peak * SF2.amp(SF2.zoneDb(z[0], v) + z[0].att)); }
+  auto = .55 / Math.max(.02, pk); P.setVol(auto * st.vol / 70);
+  const p = font.presets.find(p => p.i === +i);
+  status(`${fname} · ${p.name} · ${kit.length} sounds on ${kit.reduce((a, s) => a + s.keys.length, 0)} notes · ${(font.bytes / 1e6).toFixed(1)} MB`);
+  $('credit').textContent = font.info ? 'Sound credit from the file: ' + font.info : '';
+  knobs(); fills(); cur = barOf(false); draw(); soundsUI(); checks();
+}
+// ---------- playing ----------
+function next(s) {                                              // which note a hit uses
+  const n = s.keys.length; let k = 0;
+  if (st.rr && n > 1) do k = Math.floor(Math.random() * n); while (k === last[s.id]);
+  last[s.id] = k; return k;
+}
+const sub = id => by[id] ? id : (BACK[id] || []).find(x => by[x]);
+function barOf(fill) {
+  const P0 = PATS[st.pat], n = P0.p.ch ? P0.p.ch.length : P0.p.sn.length, out = {}; let miss = new Set();
+  const put = (id, i, l) => { const q = sub(id); if (!q) { miss.add(id); return; } if (q !== id) miss.add(id); out[q] = out[q] || Array(n).fill(0); out[q][i] = Math.max(out[q][i], l); };
+  const F = n === 12 ? F12 : F16, f = fill ? F[st.fill === 'turn' ? turn++ % F.length : +st.fill] : null;
+  for (const [src, a, b] of [[P0.p, 0, f ? f.from : n], [f ? f.p : {}, f ? f.from : n, n]]) for (const id in src) for (let i = a; i < b; i++) if (src[id][i] !== '.') put(id, i, +src[id][i]);
+  if (crash) { put('cr', 0, 5); if (by.kk) put('kk', 0, 5); const cr = sub('cr'); if (cr !== 'ch' && out.ch) out.ch[0] = 0; crash = false; }
+  if (f) crash = true;
+  return { n, out, fill: f && f.n, miss };
+}
+function tick() {
+  const c = P.ctx; if (!c || c.state !== 'running') return;
+  if (nextT < c.currentTime - .2) nextT = c.currentTime + .06;
+  while (nextT < c.currentTime + .14) {
+    if (step === 0) { const e = +st.every, f = wantFill || (e && bar % e === e - 1); wantFill = false; cur = barOf(f); evq.push({ t: nextT, bar: cur }); }
+    const lamps = {};
+    for (const id in cur.out) {
+      const l = cur.out[id][step]; if (!l) continue;
+      const s = by[id], h = st.human, v = Math.max(1, Math.min(127, Math.round((LV[l - 1] + (h ? Math.random() * 10 - 5 : 0)) * st.feel / 100)));
+      const k = next(s); lamps[id] = k; P.hit(s.keys[k], v, nextT + (h && step ? Math.random() * .008 : 0), s.bus);
+    }
+    evq.push({ t: nextT, step, lamps }); nextT += 60 / st.bpm * 4 / cur.n; if (++step >= cur.n) { step = 0; bar++; }
+  }
+}
+async function wake() { try { await P.start(); } catch (e) { status('Sound could not start. Tap again.', true); } }
+async function play() { halt(); await wake(); playing = true; bar = step = turn = 0; crash = false; evq = []; nextT = P.ctx.currentTime + .08; timer = setInterval(tick, 30); tick(); $('go').textContent = 'Stop'; requestAnimationFrame(paint); }
+function stop() { if (!playing) return; playing = false; clearInterval(timer); P.stop(); evq = []; $('go').textContent = 'Play'; document.querySelectorAll('.now').forEach(e => e.classList.remove('now')); }
+function paint() {
+  if (!playing) return; const t = P.ctx.currentTime - (P.ctx.outputLatency || 0);
+  while (evq.length && evq[0].t <= t) {
+    const e = evq.shift(); if (e.bar) { draw(e.bar); continue; }
+    for (const L of $('grid').children) {
+      const c = L.children[1].children; for (const x of L.querySelectorAll('.now')) x.classList.remove('now'); if (c[e.step]) c[e.step].classList.add('now');
+      const k = e.lamps[L.dataset.id]; if (k !== undefined && L.dataset.id === st.sound) flash($('pad' + k)); if (k !== undefined) [...L.children[2].children].forEach((u, i) => u.classList.toggle('lit', i === k));
+    }
+  }
+  requestAnimationFrame(paint);
+}
+function draw(b = cur) {
+  const ids = kit.filter(s => !s.extra).map(s => s.id), lanes = ids.length ? ids : kit.slice(0, 8).map(s => s.id);
+  $('grid').innerHTML = lanes.map(id => { const s = by[id], a = b.out[id] || []; return `<div class="lane" data-id="${id}" style="--c:${s.c}"><b>${esc(s.name)}</b><div class="cells" style="grid-template-columns:repeat(${b.n},minmax(0,1fr))">${Array.from({ length: b.n }, (_, i) => `<i class="${i % (b.n / 4) ? '' : 'beat'}" style="--s:${a[i] || 0};--d:${a[i] ? 'block' : 'none'}"></i>`).join('')}</div><div class="lamps">${s.keys.map(() => '<u></u>').join('')}</div></div>`; }).join('');
+  const nm = [...DRUMS].filter(s => b.miss.has(s.id)).map(s => s.name.toLowerCase());
+  $('sub').textContent = nm.length ? `This file has no ${nm.join(' or ')}, so another sound plays those hits.` : '';
+}
+// ---------- controls ----------
+$('pats').innerHTML = PATS.map((p, i) => `<button id="pat${i}" data-i="${i}">${p.n}</button>`).join('');
+function patUI() { PATS.forEach((p, i) => $('pat' + i).setAttribute('aria-pressed', i === st.pat)); }
+$('pats').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } };
+function fills() { const F = PATS[st.pat].p.ch && PATS[st.pat].p.ch.length === 12 ? F12 : F16; $('fill').innerHTML = '<option value="turn">All fills in turn</option>' + F.map((f, i) => `<option value="${i}">${f.n}</option>`).join(''); $('fill').value = st.fill; }
+function knobs() {
+  const buses = [...new Set(kit.filter(s => !s.extra).map(s => s.bus))], sg = v => (v > 0 ? '+' : '') + v + ' dB';
+  const K = [['bpm', 'Tempo', 50, 200, 1, st.bpm, v => v + ' BPM'], ['feel', 'Playing strength', 40, 125, 1, st.feel, v => v + '%'], ['vol', 'Volume', 0, 100, 1, st.vol, v => v + '%'], ...buses.map(b => ['t:' + b, b + ' level', -18, 12, 1, st.trim[b] || 0, sg])];
+  $('knobs').innerHTML = K.map(k => `<label>${k[1]}<output id="o-${k[0]}">${k[6](k[5])}</output><input id="k-${k[0]}" type="range" min="${k[2]}" max="${k[3]}" step="${k[4]}" value="${k[5]}"></label>`).join('');
+  K.forEach(k => { $('k-' + k[0]).oninput = e => { const v = +e.target.value; $('o-' + k[0]).textContent = k[6](v); if (k[0].startsWith('t:')) { st.trim[k[0].slice(2)] = v; P.setTrim(k[0].slice(2), v); } else { st[k[0]] = v; if (k[0] === 'vol') P.setVol(auto * v / 70); } }; });
+}
+$('go').onclick = () => kit.length && (playing ? stop() : play());
+$('fillnow').onclick = async () => { if (!kit.length) return; wantFill = true; if (!playing) await play(); };
+for (const k of ['rr', 'human']) $(k).onclick = () => { st[k] = !st[k]; $(k).setAttribute('aria-pressed', st[k]); };
+$('every').onchange = e => st.every = +e.target.value; $('fill').onchange = e => st.fill = e.target.value;
+$('demo').onclick = demo; $('preset').onchange = e => choose(e.target.value);
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; status('Opening ' + f.name + '…'); try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); halt(); } });
+
+// ---------- velocity ----------
+const NS = (t, a, x = '') => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}>${x}</${t}>`;
+let gx = null;
+function soundsUI() {
+  for (const [box, pre] of [['psounds', 'p-'], ['sounds', 's-']]) $(box).innerHTML = kit.map(s => `<button id="${pre}${s.id}" data-s="${s.id}" aria-pressed="${s.id === st.sound}" style="--c:${s.c}"><span class="dot"></span>${esc(s.name)}</button>`).join('');
+  const s = by[st.sound], n = s.keys.length; mark = null; $('read').textContent = `${s.name}: ${n > 1 ? 'notes ' + s.keys.join(', ') : 'note ' + s.key}`;
+  $('var').innerHTML = (n > 1 ? '<option value="rr">Round robin</option>' : '') + s.keys.map((k, i) => `<option value="${i}">Variation ${i + 1} (note ${k})</option>`).join('');
+  $('var').hidden = $('run').hidden = $('ref').hidden = n < 2; chart(); waves(); padsUI();
+}
+$('sounds').onclick = $('psounds').onclick = e => { const b = e.target.closest('button'); if (b) { st.sound = b.dataset.s; if (loop) { loop.i = 0; if (loop.mode !== 'sweep' && by[st.sound].keys.length < 2) halt(); } soundsUI(); } };
+const bands = s => { const e = new Set(); for (const z of Z) if (s.key >= z.key[0] && s.key <= z.key[1]) e.add(Math.max(1, z.vel[0]) + '-' + z.vel[1]); return [...e].map(x => x.split('-').map(Number)).sort((a, b) => a[0] - b[0]); };
+function chart() {
+  const s = by[st.sound], W = $('chart').clientWidth, H = $('chart').clientHeight; if (!s || !W) return;
+  const L = 44, R = 10, T = 26, B = 30, lo = -42, hi = 4, X = v => L + (v - 1) / 126 * (W - L - R), Y = d => T + (hi - Math.max(lo, Math.min(hi, d))) / (hi - lo) * (H - T - B);
+  gx = { L, R, W }; const ref = level(font, Z, s.key, 82) + TOP, b = bands(s); let o = '';
+  b.forEach(([a, z], i) => { if (i % 2) o += NS('rect', { x: X(a - .5), y: T, width: X(z + .5) - X(a - .5), height: H - T - B, fill: '#ffffff0b' }); if (b.length <= 8 && (X(z) - X(a)) > 14) o += NS('text', { x: (X(a) + X(z)) / 2, y: T - 9, 'text-anchor': 'middle' }, W < 480 ? i + 1 : 'Layer ' + (i + 1)); });
+  for (const d of [-40, -30, -20, -10, 0]) o += NS('line', { x1: L, x2: W - R, y1: Y(d), y2: Y(d), stroke: '#35353b' }) + NS('text', { x: L - 7, y: Y(d) + 4, 'text-anchor': 'end' }, d + (W < 480 ? '' : ' dB'));
+  for (const v of [1, 28, 46, 66, 82, 102, 127]) o += NS('text', { x: X(v), y: H - 9, 'text-anchor': v === 127 ? 'end' : 'middle' }, v);
+  const path = f => { let p = '', up = true; for (let v = 1; v <= 127; v++) { const d = f(v); if (d === null || d < lo) { up = true; continue; } p += (up ? 'M' : 'L') + X(v).toFixed(1) + ' ' + Y(d).toFixed(1); up = false; } return p; };
+  o += NS('path', { d: path(full), fill: 'none', stroke: '#f1f0ee', 'stroke-width': 7, opacity: .22 });
+  s.keys.forEach(k => o += NS('path', { d: path(v => { const l = level(font, Z, k, v); return l === null ? null : l - ref; }), fill: 'none', stroke: s.c, 'stroke-width': 2 }));
+  o += NS('text', { x: X(48), y: Y(-27), style: 'fill:#f1f0ee' }, 'Wide band: target') + NS('text', { x: X(48), y: Y(-34), style: 'fill:' + s.c }, 'Line: this kit');
+  if (mark) o += NS('line', { x1: X(mark.v), x2: X(mark.v), y1: T, y2: H - B, stroke: '#46b8e8' }) + NS('circle', { cx: X(mark.v), cy: Y(mark.d), r: 7, fill: '#46b8e8' });
+  $('chart').innerHTML = o;
+}
+const ro = new ResizeObserver(() => { if (kit.length) chart(); }); ro.observe($('chart'));
+function sound(v, k, t) {
+  const s = by[st.sound], pickd = $('var').value; if (k === undefined) k = pickd === 'rr' || pickd === '' ? next({ ...s, id: 'probe' }) : +pickd; if (!s.keys[k]) k = 0;
+  const n = P.hit(s.keys[k], v, t || 0, s.bus), l = level(font, Z, s.keys[k], v), r = level(font, Z, s.key, 82) + TOP, i = bands(s).findIndex(b => v >= b[0] && v <= b[1]);
+  if (!n || l === null) { $('read').textContent = `Velocity ${v}: nothing plays here`; mark = null; } else { mark = { v, d: l - r }; const f = x => (Math.abs(x) < .05 ? '' : x > 0 ? '+' : '−') + Math.abs(x).toFixed(1); $('read').textContent = `Velocity ${v} · layer ${i + 1}${s.keys.length > 1 ? ' · variation ' + (k + 1) : ''} · ${f(l - r)} dB (target ${f(full(v))})`; }
+  chart();
+}
+// the three buttons loop until tapped again; one runs at a time
+let loop = null;
+function halt() { clearInterval(runT); runT = 0; loop = null; for (const b of ['sweep', 'run', 'ref']) $(b).setAttribute('aria-pressed', 'false'); }
+const SWEEP = [...Array.from({ length: 20 }, (_, i) => 10 + i * 6), 127, 0, 0];      // 0 = a short gap before it repeats
+function beat() {
+  const L = loop, s = by[st.sound]; if (!L) return;
+  if (L.mode === 'sweep') { const v = SWEEP[L.i++ % SWEEP.length]; if (v) sound(v); } else sound(L.v, L.mode === 'ref' ? 0 : L.i++ % s.keys.length);
+}
+const toggle = mode => async () => {
+  if (!kit.length) return; const off = loop && loop.mode === mode, v = mark ? mark.v : 82; halt(); if (off) return;
+  stop(); await wake(); halt(); loop = { mode, i: 0, v }; $(mode).setAttribute('aria-pressed', 'true'); runT = setInterval(beat, mode === 'sweep' ? 260 : 170); beat();
+};
+for (const m of ['sweep', 'run', 'ref']) $(m).onclick = toggle(m);
+$('chart').onclick = async e => { if (!kit.length) return; const r = $('chart').getBoundingClientRect(), v = Math.max(1, Math.min(127, Math.round(1 + (e.clientX - r.left - gx.L) / (gx.W - gx.L - gx.R) * 126))); if (loop && loop.mode !== 'sweep') { loop.v = v; return; } stop(); halt(); await wake(); sound(v); };
+function waves() {
+  const s = by[st.sound], b = bands(s), mid = b.map(([a, z]) => LV.find(v => v >= a && v <= z) || Math.round((a + z) / 2));
+  const thumb = (k, v) => { const z = pick(Z, k, v)[0]; if (!z) return ''; const n = Math.min(z.b - z.a, Math.round(z.sr * .25)), N = 44; let m = 1; const q = []; for (let i = 0; i < N; i++) { let p = 0; for (let j = Math.floor(i * n / N); j < (i + 1) * n / N; j++) { const x = Math.abs(font.pcm[z.a + j]); if (x > p) p = x; } q.push(p); if (p > m) m = p; } return `<svg viewBox="0 0 ${N} 40" preserveAspectRatio="none"><path d="M0 20${q.map((p, i) => `L${i} ${(20 - p / m * 18).toFixed(1)}`).join('')}${q.map((p, i) => `L${N - 1 - i} ${(20 + q[N - 1 - i] / m * 18).toFixed(1)}`).join('')}Z" fill="${s.c}"/></svg>`; };
+  $('wave').innerHTML = `<div class="wr" style="--n:${b.length}"><span></span>${b.map((x, i) => `<span>${b.length === 6 && innerWidth > 640 ? NAMES[i] : b.length > 8 ? i + 1 : x[0] + '–' + x[1]}</span>`).join('')}</div>` + s.keys.map((k, i) => `<div class="wr" style="--n:${b.length}"><span class="nm">Note ${k}</span>${mid.map(v => `<button data-k="${i}" data-v="${v}" aria-label="Note ${k}, velocity ${v}">${thumb(k, v)}</button>`).join('')}</div>`).join('');
+}
+$('wave').onclick = async e => { const b = e.target.closest('button'); if (!b) return; stop(); halt(); await wake(); sound(+b.dataset.v, +b.dataset.k); };
+
+// ---------- pads ----------
+let cyc = 0, early = 0;
+function padsUI() {
+  const s = by[st.sound], n = s.keys.length; cyc = 0;
+  $('pads').innerHTML = s.keys.map((k, i) => `<button id="pad${i}" data-k="${i}" style="--c:${s.c}"><b>${n > 1 ? 'Variation ' + (i + 1) : esc(s.name)}</b><span>Note ${k}</span></button>`).join('') + (n > 1 ? `<button id="padc" class="cyc" data-k="c" style="--c:${s.c}"><b>Cycle</b><span id="cn">Next: 1</span></button>` : '');
+  velUI();
+}
+function velUI() { const i = by[st.sound] ? bands(by[st.sound]).findIndex(b => st.pv >= b[0] && st.pv <= b[1]) : -1; $('pv').value = st.pv; $('pvo').textContent = st.pv + (i >= 0 ? ', layer ' + (i + 1) : ''); }
+$('pv').oninput = e => { st.pv = +e.target.value; velUI(); };
+function flash(b) { if (!b) return; b.classList.add('hit'); clearTimeout(b.tm); b.tm = setTimeout(() => b.classList.remove('hit'), 110); }
+function pad(b) {
+  halt(); let k = b.dataset.k; const n = by[st.sound].keys.length;
+  if (k === 'c') { k = cyc; cyc = (cyc + 1) % n; $('cn').textContent = 'Next: ' + (cyc + 1); flash(b); }
+  sound(st.pv, +k); flash($('pad' + k));
+}
+// sound on touch-down once audio is running; the first tap has to wait for the click to unlock it
+$('pads').onpointerdown = e => { const b = e.target.closest('button'); if (b && e.button === 0 && P.ctx && P.ctx.state === 'running') { early = performance.now(); pad(b); } };
+$('pads').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (e.detail && early) { early = 0; return; } early = 0; await wake(); pad(b); };
+$('pads').onpointercancel = () => early = 0; $('pads').oncontextmenu = e => e.preventDefault();
+
+// ---------- checks ----------
+let report = '';
+function checks() {
+  const C = [], add = (k, t, d) => C.push([k, t, d]), main = kit.filter(s => !s.extra), std = main.length ? main : kit, nm = a => a.map(s => s.name.toLowerCase()).join(', ');
+  const gone = (main.some(s => PERC.some(p => p.id === s.id)) ? PERC : DRUMS).filter(s => !by[s.id]);
+  add(gone.length ? 'warn' : 'ok', gone.length ? `${main.length} of ${main.length + gone.length} kit sounds present` : 'All kit sounds present', gone.length ? 'Missing: ' + nm(gone) + '. Expected for a first-stage test file.' : 'Each one is on its GM note.');
+  const few = main.filter(s => s.keys.length < s.want); add(few.length ? 'warn' : 'ok', few.length ? 'Some sounds have fewer variations than the full map' : 'All variations present', few.length ? few.map(s => `${s.name} ${s.keys.length} of ${s.want}`).join(', ') + '. The first-stage test only varies closed hat and snare.' : 'Every hidden note plays.');
+  let worst = 0, who = '', drop = [], hole = [];
+  for (const s of std) for (const k of s.keys) {
+    const r = level(font, Z, k, 82); let p = -1e9, dr = 0, h = 0;
+    for (let v = 12; v < 128; v++) { const l = level(font, Z, k, v); if (l === null) { h++; continue; } if (l < p - .05) dr = Math.max(dr, p - l); p = l; const e = Math.abs(l - r - target(v)); if (e > worst) { worst = e; who = `${s.name}, note ${k}, velocity ${v}`; } }
+    if (dr) drop.push(`${s.name} (${dr.toFixed(1)} dB)`); if (h) hole.push(`${s.name} note ${k}`);
+  }
+  add(worst <= 1 ? 'ok' : 'bad', worst <= 1 ? 'Velocity curve is on target' : 'Velocity curve is off target', `Largest difference ${worst.toFixed(1)} dB${worst > 1 ? ' at ' + who : ''}. The limit is 1 dB.`);
+  add(drop.length ? 'bad' : 'ok', drop.length ? 'Harder hits get quieter in places' : 'Loudness never drops as velocity rises', drop.length ? [...new Set(drop)].join(', ') : 'Checked at every velocity from 12 to 127.');
+  if (hole.length) add('bad', 'Some velocities are silent', hole.join(', '));
+  let sp = 0, sw = '', twin = [], on = 0;
+  for (const s of std) if (s.keys.length > 1) for (const v of LV) {
+    const a = s.keys.map(k => level(font, Z, k, v)).filter(x => x !== null), d = Math.max(...a) - Math.min(...a); if (d > sp) { sp = d; sw = s.name + ' at velocity ' + v; }
+    const q = s.keys.map(k => pick(Z, k, v)[0]).filter(Boolean); on = Math.max(on, ...q.map(z => shape(font, [z]).onset));
+    for (let i = 0; i < q.length; i++) for (let j = 0; j < i; j++) { let same = q[i].a === q[j].a || q[i].b - q[i].a === q[j].b - q[j].a; for (let n = 0; same && n < Math.min(4000, q[i].b - q[i].a); n++) same = font.pcm[q[i].a + n] === font.pcm[q[j].a + n]; if (same) twin.push(s.name); }
+  }
+  if (std.some(s => s.keys.length > 1)) {
+    add(sp <= .5 ? 'ok' : 'bad', sp <= .5 ? 'Variations match in loudness' : 'Variations differ in loudness', `Largest spread ${sp.toFixed(1)} dB${sp > .5 ? ', ' + sw : ''}. The limit is 0.5 dB.`);
+    add(twin.length ? 'bad' : 'ok', twin.length ? 'Some variations are the same audio' : 'Every variation is different audio', twin.length ? [...new Set(twin)].join(', ') : 'No copies found within a layer.');
+  }
+  let late = 0, lw = ''; for (const s of std) for (const k of s.keys) for (const v of LV) { const z = pick(Z, k, v); if (z.length) { const o = shape(font, z).onset; if (o > late) { late = o; lw = s.name; } } }
+  add(late <= .003 ? 'ok' : 'warn', late <= .003 ? 'Hits start promptly' : 'Some hits start late', `Slowest start ${(late * 1000).toFixed(1)} ms${late > .003 ? ', ' + lw : ''}.`);
+  const H = ['ch', 'oh'].filter(i => by[i]).flatMap(i => by[i].keys), cl = new Set(H.map(k => pick(Z, k, 82)[0].cls));
+  if (by.ch && by.oh) add(cl.size === 1 && !cl.has(0) ? 'ok' : 'bad', cl.size === 1 && !cl.has(0) ? 'Closed hat cuts off the open hat' : 'The hats do not all choke each other', cl.size === 1 && !cl.has(0) ? 'All hat notes share one choke group.' : 'Every hat note needs the same exclusive class.');
+  const short = std.filter(s => { const z = pick(Z, s.key, 82)[0]; return z.env.release < 1; }); add(short.length ? 'bad' : 'ok', short.length ? 'Some sounds would be cut short' : 'Tails ring out', short.length ? 'BMY releases each note after 50 ms, and these fade in under a second: ' + nm(short) : 'The release is long enough for BMY\'s short notes.');
+  const L = i => level(font, Z, by[i].key, 82), lines = [];
+  if (by.sn) { const d = L('sn') - STD1; add(Math.abs(d) <= 1.5 ? 'ok' : 'warn', Math.abs(d) <= 1.5 ? 'Snare level matches Standard 1' : `Kit plays ${Math.abs(d).toFixed(1)} dB ${d < 0 ? 'under' : 'over'} Standard 1`, 'Measured on the snare at velocity 82. This page turns each file up or down so you can hear it properly.'); }
+  if (by.sn && by.kk) { const d = L('kk') - L('sn'); add(d <= 4 ? 'ok' : 'warn', `Kick is ${Math.abs(d).toFixed(1)} dB ${d < 0 ? 'under' : 'over'} the snare`, 'Standard 1 has it about 1 dB over. Use the level sliders while a pattern plays to find the right balance.'); }
+  const bad = C.filter(c => c[0] === 'bad').length, warn = C.filter(c => c[0] === 'warn').length;
+  $('verdict').textContent = bad ? `${bad} ${bad > 1 ? 'problems' : 'problem'} to fix${warn ? `, ${warn} to look at` : ''}` : warn ? `No problems, ${warn} ${warn > 1 ? 'things' : 'thing'} to look at` : 'All checks passed';
+  const ord = { bad: 0, warn: 1, ok: 2 }; C.sort((a, b) => ord[a[0]] - ord[b[0]]);
+  $('checks').innerHTML = C.map(c => `<li class="${c[0]}"><strong>${esc(c[1])}</strong>${esc(c[2])}</li>`).join('');
+  report = () => `BMY kit check: ${$('status').textContent}\n` + C.map(c => ({ ok: 'OK', bad: 'PROBLEM', warn: 'LOOK' })[c[0]] + ': ' + c[1] + '. ' + c[2]).join('\n') + '\nLevel sliders: ' + (Object.entries(st.trim).filter(x => x[1]).map(x => x[0] + ' ' + (x[1] > 0 ? '+' : '') + x[1] + ' dB').join(', ') || 'all at 0');
+}
+$('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
+// ---------- start; settings are kept on this device ----------
+const SAVE = 'bmyKitCheck'; let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { }
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) { } };
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+function boot(d) { if (d && d.trim) Object.assign(st, d); for (const k in st.trim) P.trim[k] = st.trim[k]; $('rr').setAttribute('aria-pressed', st.rr); $('human').setAttribute('aria-pressed', st.human); $('every').value = st.every; patUI(); fills(); knobs(); demo(); }
+boot(saved);
+window.__t = { P, st, get kit() { return kit; }, get cur() { return cur; }, barOf };
+}
+</script>
+</body></html>

@@ -1,2 +1,23 @@
-# BMY-kit-check
-Soundfont test tool
+# BMY Kit Check
+
+Tests drum SoundFonts (`.sf2`) for BMY Drummer, in the browser.
+
+**Use it:** https://taddmlh.github.io/BMY-kit-check/ (on iPad or iPhone: Share › Add to Home Screen)
+
+- **Patterns and fills**, with round robin on or off
+- **Pads** for each variation, or cycle through them
+- **Velocity curve** against BMY's target, `36 × log10(velocity / 127)` dB
+- **Checks** against the BMY kit standard: note map, curve, matched variations, hat choke, tails
+
+SoundFonts you open stay on your device. Nothing is uploaded.
+
+## Files
+- `index.html`: the app
+- `sf2.js`: SoundFont reader, loudness maths and player
+- `sw.js`: offline support
+- `crocell-test.sf2`: the built-in test kit
+
+There is no build step. Push to `main` and GitHub Pages updates.
+
+## Credits
+`crocell-test.sf2` is made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
