@@ -16,7 +16,7 @@ SoundFonts you open stay on your device. Nothing is uploaded.
 - `index.html`: the app
 - `sf2.js`: SoundFont reader, loudness maths and player
 - `sw.js`: offline support
-- `kit/crocell-2/`: the built-in kit (11 sounds, 32 notes, 192 recorded hits), one `.sf2` cut into 4 MB pieces. `cat kit/crocell-2/*.bin > crocell.sf2` joins them
+- `kit/crocell-3/`: the built-in kit (11 sounds, 32 notes, 192 recorded hits), one `.sf2` cut into 4 MB pieces. `cat kit/crocell-3/*.bin > crocell.sf2` joins them
 
 There is no build step. For each release, raise the version in **both** `version.json` and `index.html` (`VERSION`), then push to `main`. GitHub Pages updates in a few minutes, and the app's Update button lights up.
 
