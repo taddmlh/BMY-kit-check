@@ -134,6 +134,7 @@ const DRUMS = [
   D('sn', 'Snare', 38, [92, 93, 94, 95], BLUE, 'Snare'), D('rm', 'Rimshot', 40, [104], SKY, 'Snare'), D('ss', 'Side stick', 37, [100, 101], SKY, 'Snare'), D('kk', 'Kick', 36, [96, 97], RED, 'Kick'),
   D('th', 'High tom', 48, [106], PURPLE, 'Toms'), D('tm', 'Mid tom', 47, [107], PURPLE, 'Toms'), D('tf', 'Floor tom', 43, [108], PURPLE, 'Toms')];
 const PERC = [D('sh', 'Shaker', 82, [88, 89, 90], GREEN, 'Percussion'), D('tb', 'Tambourine', 54, [91, 92, 93], GREEN, 'Percussion'), D('cb', 'Cabasa', 69, [94, 95, 96], GREEN, 'Percussion'), D('cm', 'Conga mute', 62, [97, 98], GREEN, 'Percussion'), D('co', 'Conga open', 63, [99, 100], GREEN, 'Percussion'), D('cl', 'Conga low', 64, [101, 102], GREEN, 'Percussion'), D('bh', 'Bongo high', 60, [103, 104], GREEN, 'Percussion'), D('bl', 'Bongo low', 61, [105, 106], GREEN, 'Percussion')];
+const GMN = 'High Q,Slap,Scratch push,Scratch pull,Sticks,Square click,Metronome click,Metronome bell,Kick 2,Kick,Side stick,Snare,Hand clap,Electric snare,Low floor tom,Closed hat,High floor tom,Pedal hat,Low tom,Open hat,Low-mid tom,Hi-mid tom,Crash 1,High tom,Ride 1,China,Ride bell,Tambourine,Splash,Cowbell,Crash 2,Vibraslap,Ride 2,High bongo,Low bongo,Conga mute,Conga open,Conga low,High timbale,Low timbale,High agogo,Low agogo,Cabasa,Maracas,Short whistle,Long whistle,Short guiro,Long guiro,Claves,High woodblock,Low woodblock,Cuica mute,Cuica open,Triangle mute,Triangle open,Shaker,Jingle bell,Belltree,Castanets,Surdo mute,Surdo open'.split(',');   // notes 27 to 87
 const LV = [28, 46, 66, 82, 102, 116], NAMES = ['Ghost', 'Soft', 'Normal 1', 'Normal 2', 'Accent 1', 'Accent 2'], target = v => 36 * Math.log10(v / 82), STD1 = db(.13355), TOP = target(127), full = v => target(v) - TOP;   // chart: 0 dB = target level at velocity 127
 // ---------- patterns: 1 ghost to 6 top accent ----------
 const PATS = [
@@ -144,6 +145,7 @@ const PATS = [
   { n: 'Tom groove', bpm: 108, p: { ch: '4...4...4...4...', sn: '....5.......5..1', tf: '4.33..3.4.33..3.', kk: '5.....4.5.......' } },
   { n: 'Ride groove', bpm: 118, p: { rd: '5.3.4.3.5.3.4.33', rm: '....5.......5...', sn: '.......1.1.....1', kk: '5..4..5...4.....' } },
   { n: 'Side stick ballad', bpm: 72, p: { ch: '4.2.3.2.4.2.3.2.', oh: '..............3.', ss: '....4.......4..2', kk: '5......34.......' } },
+  { n: 'Shaker and congas', bpm: 104, p: { sh: '5343534353435343', tb: '....4.......4...', cm: '3..2..3...2.3...', co: '......4.......4.', cl: '...........4...3', kk: '5.......5.......' } },
   { n: 'Hat run', bpm: 100, p: { ch: '4444444444444444' } },
   { n: 'Snare ghosts', bpm: 92, p: { sn: '5111511151115111', kk: '4.......4.......' } }];
 const F16 = [
@@ -155,7 +157,7 @@ const F16 = [
 const F12 = [
   { n: 'Snare build', from: 0, p: { sn: '112223344566', kk: '4..4..4..4..' } }, { n: 'Round the toms', from: 0, p: { sn: '534.........', th: '...534......', tm: '......534...', tf: '.........546', kk: '4..4..4..4..' } },
   { n: 'Half bar', from: 6, p: { sn: '......534...', tf: '.........546', kk: '......4.....' } }, { n: 'Hands and feet', from: 0, p: { sn: '5..5..5..5..', tf: '.4..4..4..5.', kk: '..5..5..5..5' } }, { n: 'Last beat', from: 9, p: { sn: '.........356' } }];
-const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'], rm: ['sn'], ss: ['rm', 'sn'] };
+const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'], rm: ['sn'], ss: ['rm', 'sn'], sh: ['ch'], tb: ['sn'], cm: ['ss', 'rm', 'sn'], co: ['th', 'tm', 'sn'], cl: ['tf', 'tm', 'sn'] };
 
 const P = new SF2.Player();
 const st = { pat: 0, rr: true, human: true, every: 4, fill: 'turn', bpm: 112, feel: 100, vol: 70, pv: 82, fx: { on: true, room: 35, dry: 100, wet: 0, tone: 0, punch: 0 }, trim: {}, sound: 'sn' };
@@ -197,11 +199,11 @@ function open(buf, name) {
 }
 function choose(i) {
   stop(); halt(); $('preset').value = i; Z = font.preset(+i); P.load(font, Z);
-  const has = k => pick(Z, k, 82).length > 0, perc = has(82) && !has(38);
-  const list = (perc ? PERC : DRUMS).filter(s => has(s.key)).map(s => ({ ...s, keys: [s.key, ...s.hid.filter(has)] }));
+  const has = k => pick(Z, k, 82).length > 0, perc = has(82) && (!has(38) || (has(88) && !has(108)));   // the percussion preset also carries plain drums
+  const list = (perc ? PERC.concat(has(38) ? DRUMS.map(s => ({ ...s, hid: [], want: 1 })) : []) : DRUMS).filter(s => has(s.key)).map(s => ({ ...s, keys: [s.key, ...s.hid.filter(has)] }));
   const used = new Set(list.flatMap(s => s.keys)), std = !perc && list.length;
   const extra = []; for (let k = 0; k < 128; k++) if (!used.has(k) && has(k)) extra.push(k);
-  kit = list.concat(extra.map(k => { const p = PERC.find(s => s.key === k); return { id: 'n' + k, name: p ? p.name : 'Note ' + k, key: k, keys: [k], hid: [], want: 1, c: GREEN, bus: 'Percussion', extra: true }; }));
+  kit = list.concat(extra.map(k => { const p = PERC.find(s => s.key === k); return { id: 'n' + k, name: p ? p.name : GMN[k - 27] || 'Note ' + k, key: k, keys: [k], hid: [], want: 1, c: GREEN, bus: 'Percussion', extra: true }; }));
   by = Object.fromEntries(kit.map(s => [s.id, s])); last = {};
   if (!kit.length) return status('No sounds were found in this kit.', true);
   if (!by[st.sound]) st.sound = kit[0].id;
@@ -257,9 +259,9 @@ function paint() {
   requestAnimationFrame(paint);
 }
 function draw(b = cur) {
-  const ids = kit.filter(s => !s.extra).map(s => s.id), lanes = ids.length ? ids : kit.slice(0, 8).map(s => s.id);
+  const main = kit.filter(s => !s.extra), ids = (main.length > 12 ? main.filter(s => b.out[s.id] || PATS[st.pat].p[s.id]) : main).map(s => s.id), lanes = ids.length ? ids : kit.slice(0, 8).map(s => s.id);
   $('grid').innerHTML = lanes.map(id => { const s = by[id], a = b.out[id] || []; return `<div class="lane" data-id="${id}" style="--c:${s.c}"><b>${esc(s.name)}</b><div class="cells" style="grid-template-columns:repeat(${b.n},minmax(0,1fr))">${Array.from({ length: b.n }, (_, i) => `<i class="${i % (b.n / 4) ? '' : 'beat'}" style="--s:${a[i] || 0};--d:${a[i] ? 'block' : 'none'}"></i>`).join('')}</div><div class="lamps">${s.keys.map(() => '<u></u>').join('')}</div></div>`; }).join('');
-  const nm = [...DRUMS].filter(s => b.miss.has(s.id)).map(s => s.name.toLowerCase());
+  const nm = DRUMS.concat(PERC).filter(s => b.miss.has(s.id)).map(s => s.name.toLowerCase());
   $('sub').textContent = nm.length ? `This file has no ${nm.join(' or ')}, so another sound plays those hits.` : '';
 }
 // ---------- controls ----------
@@ -372,7 +374,7 @@ $('pads').onpointercancel = () => early = 0; $('pads').oncontextmenu = e => e.pr
 let report = '';
 function checks() {
   const C = [], add = (k, t, d) => C.push([k, t, d]), main = kit.filter(s => !s.extra), std = main.length ? main : kit, nm = a => a.map(s => s.name.toLowerCase()).join(', ');
-  const gone = (main.some(s => PERC.some(p => p.id === s.id)) ? PERC : DRUMS).filter(s => !by[s.id]);
+  const gone = (main.some(s => PERC.some(p => p.id === s.id)) ? PERC.concat(DRUMS) : DRUMS).filter(s => !by[s.id]);
   add(gone.length ? 'warn' : 'ok', gone.length ? `${main.length} of ${main.length + gone.length} kit sounds present` : 'All kit sounds present', gone.length ? 'Missing: ' + nm(gone) + '. Expected for a first-stage test file.' : 'Each one is on its GM note.');
   const few = main.filter(s => s.keys.length < s.want); add(few.length ? 'warn' : 'ok', few.length ? 'Some sounds have fewer variations than the full map' : 'All variations present', few.length ? few.map(s => `${s.name} ${s.keys.length} of ${s.want}`).join(', ') + '. The first-stage test only varies closed hat and snare.' : 'Every hidden note plays.');
   let worst = 0, who = '', drop = [], hole = [];
@@ -410,7 +412,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.6';                                          // keep the same as version.json
+const VERSION = '1.7';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };

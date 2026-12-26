@@ -104,7 +104,7 @@
     }
     let e = 0, top = 0; for (const x of sum) { e += x * x; if (Math.abs(x) > top) top = Math.abs(x); }
     let on = 0; while (on < w && Math.abs(sum[on]) < top * .1) on++;
-    const r = { rms: Math.sqrt(e / Math.max(1, w)), peak, onset: on / sr, dur: n / sr }; m.set(id, r); return r;
+    const r = { rms: Math.sqrt(e / Math.round(.15 * sr)), peak, onset: on / sr, dur: n / sr }; m.set(id, r); return r;
   }
   function level(font, Z, key, vel) {               // dB
     const zs = pick(Z, key, vel); if (!zs.length) return null;
