@@ -112,14 +112,17 @@
     return db(s.rms) + d.reduce((a, b) => a + b, 0) / d.length;
   }
 
-  // a small live room, made from noise: a few early reflections, then a short tail that gets duller as it fades
-  function room(c) {
-    const sr = c.sampleRate, n = Math.round(.85 * sr), b = c.createBuffer(2, n, sr); let seed = 7;
+  // a room made from noise: a few early reflections, then a tail that gets duller as it fades.
+  // size 0..100: a booth (0.25 s) to a hall (2.4 s)
+  const roomTime = size => .25 + 2.15 * Math.pow(size / 100, 1.5);
+  function room(c, size) {
+    const sr = c.sampleRate, T = roomTime(size), n = Math.round((T * 1.05 + .06) * sr), b = c.createBuffer(2, n, sr), w = .6 + size / 100 * 1.4; let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
     for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch), pre = Math.round(.007 * sr); let lp = 0, e = 0;
-      for (let i = pre; i < n; i++) { const t = (i - pre) / sr, a = .55 * Math.exp(-t * 7) + .05; lp += a * (rnd() - lp); d[i] = lp * Math.exp(-t * 9.5) * Math.min(1, t / .012); }
-      for (const [ms, g] of ch ? [[9, .5], [17, -.4], [26, .3], [39, -.2]] : [[11, .5], [15, -.4], [29, .3], [35, -.2]]) d[Math.round(ms / 1000 * sr)] += g * .6;
+      const d = b.getChannelData(ch), pre = Math.round((.004 + size / 100 * .016) * sr); let lp = 0, e = 0;
+      for (let i = pre; i < n; i++) { const t = (i - pre) / sr, a = .55 * Math.exp(-t * 5 / T) + .05; lp += a * (rnd() - lp); d[i] = lp * Math.exp(-t * 6.9 / T) * Math.min(1, t / .012); }
+      for (const [ms, g] of ch ? [[9, .5], [17, -.4], [26, .3], [39, -.2]] : [[11, .5], [15, -.4], [29, .3], [35, -.2]]) d[Math.round(ms * w / 1000 * sr)] += g * .6;
+      const f = Math.min(n, Math.round(.03 * sr)); for (let i = 0; i < f; i++) d[n - 1 - i] *= i / f;
       for (const x of d) e += x * x; const k = 1 / Math.sqrt(e); for (let i = 0; i < n; i++) d[i] *= k;
     }
     return b;
@@ -127,7 +130,7 @@
 
   // ---------- player ----------
   class Player {
-    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; this.fx = { on: true, room: 0, tone: 0, punch: 0 }; }
+    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; this.fx = { on: true, room: 35, mix: 0, tone: 0, punch: 0 }; }
     start() {                                       // call from a tap
       if (!this.ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
@@ -136,14 +139,14 @@
       }
       if (this.ctx.state !== 'running') return this.ctx.resume();
     }
-    // mix -> tone -> dry + room -> volume -> peak guard -> speakers
+    // mix -> dry + room -> tone -> volume -> peak guard -> speakers
     build() {
       const c = this.ctx, G = () => c.createGain();
-      this.mix = G(); this.out = G(); this.out.gain.value = this.vol; this.wet = G();
+      this.mix = G(); this.out = G(); this.out.gain.value = this.vol; this.wet = G(); this.dry = G();
       const shelf = (type, f) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; return b; };
-      this.lo = shelf('lowshelf', 180); this.hi = shelf('highshelf', 4500); this.mix.connect(this.lo); this.lo.connect(this.hi); this.hi.connect(this.out);
-      const cut = c.createBiquadFilter(), conv = c.createConvolver(); cut.type = 'highpass'; cut.frequency.value = 220; cut.Q.value = -3;
-      conv.normalize = false; conv.buffer = room(c); this.send = G(); this.send.connect(cut); cut.connect(conv); conv.connect(this.wet); this.wet.connect(this.hi);
+      this.lo = shelf('lowshelf', 180); this.hi = shelf('highshelf', 4500); this.mix.connect(this.dry); this.dry.connect(this.lo); this.lo.connect(this.hi); this.hi.connect(this.out);
+      const cut = this.cut = c.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 220; cut.Q.value = -3;
+      this.send = G(); this.send.connect(cut); this.wet.connect(this.lo); this.size = null;
       // peak guard: straight line up to 80 %, then bends to stay under full scale. No look-ahead, so no delay.
       const pre = G(), g = c.createWaveShaper(), n = 8193, q = new Float32Array(n);
       for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 4, a = Math.abs(x); q[i] = a <= .8 ? x : Math.sign(x) * (.8 + .19 * Math.tanh((a - .8) / .19)); }
@@ -151,7 +154,14 @@
     }
     setFx(f) {
       Object.assign(this.fx, f); if (!this.mix) return; const x = this.fx, on = x.on ? 1 : 0, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .015);
-      to(this.lo.gain, -on * x.tone / 50 * 5); to(this.hi.gain, on * x.tone / 50 * 6); to(this.wet.gain, on * Math.pow(x.room / 100, 1.4) * 1.1);
+      to(this.lo.gain, -on * x.tone / 50 * 5); to(this.hi.gain, on * x.tone / 50 * 6);
+      const m = on * x.mix / 100 * Math.PI / 2; to(this.dry.gain, Math.max(0, Math.cos(m))); to(this.wet.gain, Math.sin(m));   // 0 = only dry, 100 = only room
+      if (x.room !== this.size) { clearTimeout(this.tm); if (this.size === null) this.resize(); else this.tm = setTimeout(() => this.resize(), 120); }
+    }
+    resize() {                                      // new room fades in while the old one fades out
+      const c = this.ctx, t = c.currentTime, conv = c.createConvolver(), g = c.createGain(), old = this.space; this.size = this.fx.room;
+      conv.normalize = false; conv.buffer = room(c, this.size); this.cut.connect(conv); conv.connect(g); g.connect(this.wet); this.space = { conv, g };
+      if (old) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .08); old.g.gain.setValueAtTime(1, t); old.g.gain.linearRampToValueAtTime(0, t + .08); setTimeout(() => { this.cut.disconnect(old.conv); old.g.disconnect(); }, 250); }
     }
     load(font, Z) { this.stop(); this.font = font; this.Z = Z; this.cache = new Map(); }
     setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; }
@@ -197,6 +207,6 @@
     }
     stop() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const v of this.voices) { v.cut.gain.setTargetAtTime(0, t, .008); try { v.s.stop(Math.max(t, v.t) + .06); } catch (e) { } } this.voices = []; }
   }
-  const api = { parse, pick, level, shape, zoneDb, db, amp, Player };
+  const api = { parse, pick, level, shape, zoneDb, db, amp, roomTime, Player };
   if (typeof module !== 'undefined') module.exports = api; else root.SF2 = api;
 })(typeof window !== 'undefined' ? window : globalThis);
