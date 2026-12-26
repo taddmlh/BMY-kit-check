@@ -192,7 +192,7 @@ function status(t, bad) { $('status').textContent = t; $('status').className = b
 // Finished pieces are kept on the device: a second try carries on, and the kit opens offline. New kit = new folder name.
 const PIECE = 4194304, KITS = {
   crocell: { dir: 'kit/crocell-2/', store: 'kitcheck-crocell-2', bytes: 54691450, name: 'Crocell drums' },
-  drs: { dir: 'kit/drs-3/', store: 'kitcheck-drs-3', bytes: 49644684, name: 'DRS' },
+  drs: { dir: 'kit/drs-4/', store: 'kitcheck-drs-4', bytes: 49644684, name: 'DRS' },
   muldjord: { dir: 'kit/muldjord-2/', store: 'kitcheck-muldjord-2', bytes: 48304710, name: 'Muldjord' },
   studio: { dir: 'kit/studio-2/', store: 'kitcheck-studio-2', bytes: 47749570, name: 'Studio' },
   trap: { dir: 'kit/trap-3/', store: 'kitcheck-trap-3', bytes: 13166458, name: 'Trap' },
@@ -468,7 +468,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.15';                                          // keep the same as version.json
+const VERSION = '1.16';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
