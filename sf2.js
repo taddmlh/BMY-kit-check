@@ -112,23 +112,53 @@
     return db(s.rms) + d.reduce((a, b) => a + b, 0) / d.length;
   }
 
+  // a small live room, made from noise: a few early reflections, then a short tail that gets duller as it fades
+  function room(c) {
+    const sr = c.sampleRate, n = Math.round(.85 * sr), b = c.createBuffer(2, n, sr); let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch), pre = Math.round(.007 * sr); let lp = 0, e = 0;
+      for (let i = pre; i < n; i++) { const t = (i - pre) / sr, a = .55 * Math.exp(-t * 7) + .05; lp += a * (rnd() - lp); d[i] = lp * Math.exp(-t * 9.5) * Math.min(1, t / .012); }
+      for (const [ms, g] of ch ? [[9, .5], [17, -.4], [26, .3], [39, -.2]] : [[11, .5], [15, -.4], [29, .3], [35, -.2]]) d[Math.round(ms / 1000 * sr)] += g * .6;
+      for (const x of d) e += x * x; const k = 1 / Math.sqrt(e); for (let i = 0; i < n; i++) d[i] *= k;
+    }
+    return b;
+  }
+
   // ---------- player ----------
   class Player {
-    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; }
+    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; this.fx = { on: true, room: 0, tone: 0, punch: 0 }; }
     start() {                                       // call from a tap
       if (!this.ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
         this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-        this.out = this.ctx.createGain(); this.out.gain.value = this.vol; this.out.connect(this.ctx.destination);
+        this.build();
       }
       if (this.ctx.state !== 'running') return this.ctx.resume();
+    }
+    // mix -> tone -> dry + room -> volume -> peak guard -> speakers
+    build() {
+      const c = this.ctx, G = () => c.createGain();
+      this.mix = G(); this.out = G(); this.out.gain.value = this.vol; this.wet = G();
+      const shelf = (type, f) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; return b; };
+      this.lo = shelf('lowshelf', 180); this.hi = shelf('highshelf', 4500); this.mix.connect(this.lo); this.lo.connect(this.hi); this.hi.connect(this.out);
+      const cut = c.createBiquadFilter(), conv = c.createConvolver(); cut.type = 'highpass'; cut.frequency.value = 220; cut.Q.value = -3;
+      conv.normalize = false; conv.buffer = room(c); this.send = G(); this.send.connect(cut); cut.connect(conv); conv.connect(this.wet); this.wet.connect(this.hi);
+      // peak guard: straight line up to 80 %, then bends to stay under full scale. No look-ahead, so no delay.
+      const pre = G(), g = c.createWaveShaper(), n = 8193, q = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 4, a = Math.abs(x); q[i] = a <= .8 ? x : Math.sign(x) * (.8 + .19 * Math.tanh((a - .8) / .19)); }
+      pre.gain.value = .25; g.curve = q; this.out.connect(pre); pre.connect(g); g.connect(c.destination); this.setFx({});
+    }
+    setFx(f) {
+      Object.assign(this.fx, f); if (!this.mix) return; const x = this.fx, on = x.on ? 1 : 0, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .015);
+      to(this.lo.gain, -on * x.tone / 50 * 5); to(this.hi.gain, on * x.tone / 50 * 6); to(this.wet.gain, on * Math.pow(x.room / 100, 1.4) * 1.1);
     }
     load(font, Z) { this.stop(); this.font = font; this.Z = Z; this.cache = new Map(); }
     setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; }
     setTrim(name, d) { this.trim[name] = d; if (this.bus[name]) this.bus[name].gain.value = amp(d); }
     dest(name) {
-      if (!name) return this.out;
-      if (!this.bus[name]) { const g = this.ctx.createGain(); g.gain.value = amp(this.trim[name] || 0); g.connect(this.out); this.bus[name] = g; }
+      if (!name) return this.mix;
+      if (!this.bus[name]) { const g = this.ctx.createGain(); g.gain.value = amp(this.trim[name] || 0); g.connect(this.mix); const s = this.ctx.createGain(); s.gain.value = name === 'Kick' ? .35 : 1; g.connect(s); s.connect(this.send); this.bus[name] = g; }
       return this.bus[name];
     }
     buffer(z) {
@@ -154,7 +184,11 @@
         if (dec > .01) { g.gain.setValueAtTime(top, up + e.hold); g.gain.exponentialRampToValueAtTime(Math.max(1e-5, top * amp(-dec)), off); }
         const at0 = Math.max(1e-5, top * amp(-dec)); g.gain.setValueAtTime(at0, off); g.gain.exponentialRampToValueAtTime(Math.max(1e-9, at0 * 1e-5), off + Math.max(.002, e.release));
         let node = s; if (z.fc < 13400) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = Math.min(c.sampleRate / 2.1, 8.176 * tcSec(z.fc)); s.connect(f); node = f; }
-        node.connect(g); g.connect(cut); cut.connect(p); p.connect(this.dest(bus));
+        // Punch lifts the first few milliseconds of every hit by the same dB at any velocity, so the velocity curve is untouched
+        const pu = this.fx.on ? this.fx.punch / 100 * 7 * (bus === 'Hats' || bus === 'Cymbals' ? .35 : 1) : 0;
+        node.connect(g);
+        if (pu > 0) { const k = c.createGain(); k.gain.setValueAtTime(amp(pu), t); k.gain.setValueAtTime(amp(pu), t + .012); k.gain.exponentialRampToValueAtTime(1, t + .07); g.connect(k); k.connect(cut); } else g.connect(cut);
+        cut.connect(p); p.connect(this.dest(bus));
         const end = Math.min(off + e.release, t + s.buffer.duration / s.playbackRate.value) + .05;
         s.start(at); s.stop(end); s.onended = () => p.disconnect();
         this.voices.push({ t, end, cls: z.cls, cut, s });

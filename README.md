@@ -5,6 +5,7 @@ Tests drum SoundFonts (`.sf2`) for BMY Drummer, in the browser.
 **Use it:** https://taddmlh.github.io/BMY-kit-check/ (on iPad or iPhone: Share › Add to Home Screen)
 
 - **Patterns and fills**, with round robin on or off
+- **Room, tone and punch**: a trial of simple effects for the built-in kits
 - **Pads** for each variation, or cycle through them
 - **Velocity curve** against BMY's target, `36 × log10(velocity / 127)` dB
 - **Checks** against the BMY kit standard: note map, curve, matched variations, hat choke, tails
