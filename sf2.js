@@ -112,6 +112,26 @@
     return db(s.rms) + d.reduce((a, b) => a + b, 0) / d.length;
   }
 
+  // Perceived loudness (K-weighted, as in LUFS) of one bar of a rock beat, in dB from the level all BMY kits share: 8 dB under GeneralUser Standard 1
+  const kw = new Map(), BEAT = [[36, 102, 2], [36, 82, 1], [38, 102, 2], [42, 82, 4], [42, 66, 4]], SHARED = -24;
+  function kweight(sr) {
+    if (kw.has(sr)) return kw.get(sr);
+    let K = Math.tan(Math.PI * 1681.974450955533 / sr), Q = .7071752369554196; const V = Math.pow(10, 3.999843853973347 / 20), B = Math.pow(V, .4996667741545416), a = 1 + K / Q + K * K;
+    const s = [(V + B * K / Q + K * K) / a, 2 * (K * K - V) / a, (V - B * K / Q + K * K) / a, 2 * (K * K - 1) / a, (1 - K / Q + K * K) / a];
+    K = Math.tan(Math.PI * 38.13547087602444 / sr); Q = .5003270373238773; const h = 1 + K / Q + K * K, r = [1, -2, 1, 2 * (K * K - 1) / h, (1 - K / Q + K * K) / h];
+    kw.set(sr, [s, r]); return [s, r];
+  }
+  function loud(font, Z) {
+    let E = 0;
+    for (const [key, vel, times] of BEAT) {
+      const zs = pick(Z, key, vel); if (!zs.length) return null;
+      const sr = zs[0].sr, n = Math.min(Math.round(1.1 * sr), Math.max(...zs.map(z => z.b - z.a))), ch = [new Float32Array(n), new Float32Array(n)], [s, r] = kweight(sr);
+      for (const z of zs) { const g = amp(zoneDb(z, vel)), t = (z.pan + 1) * Math.PI / 4, k = [g * Math.cos(t), g * Math.sin(t)]; for (let i = 0, m = Math.min(n, z.b - z.a); i < m; i++) { const x = font.pcm[z.a + i] / 32768; ch[0][i] += x * k[0]; ch[1][i] += x * k[1]; } }
+      for (const c of ch) { let a = 0, b = 0, d = 0, e = 0; for (let i = 0; i < n; i++) { const x = c[i], y = s[0] * x + a; a = s[1] * x - s[3] * y + b; b = s[2] * x - s[4] * y; const w = r[0] * y + d; d = r[1] * y - r[3] * w + e; e = r[2] * y - r[4] * w; E += w * w * times / sr; } }
+    }
+    return 10 * Math.log10(E + 1e-20) - SHARED;
+  }
+
   // a room made from noise: a few early reflections, then a tail that gets duller as it fades.
   // size 0..100: a booth (0.25 s) to a hall (2.4 s)
   const fader = v => Math.pow(v / 100, 2);           // 0..100 to gain: 100 = 0 dB, 50 = -12 dB, 0 = off
@@ -210,6 +230,6 @@
     }
     stop() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const v of this.voices) { v.cut.gain.setTargetAtTime(0, t, .008); try { v.s.stop(Math.max(t, v.t) + .06); } catch (e) { } } this.voices = []; }
   }
-  const api = { parse, pick, level, shape, zoneDb, db, amp, roomTime, fader, Player };
+  const api = { parse, pick, level, loud, shape, zoneDb, db, amp, roomTime, fader, Player };
   if (typeof module !== 'undefined') module.exports = api; else root.SF2 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

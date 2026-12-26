@@ -29,7 +29,7 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 <header>
   <div class="top"><h1>BMY kit check</h1><span id="ver"></span><button id="update">Update</button></div>
   <p id="upmsg" role="status"></p>
-  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo2">Percussion</button><button id="demo4">Studio</button><button id="demo3">Trap</button></div>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo5">DRS</button><button id="demo6">Muldjord</button><button id="demo4">Studio</button><button id="demo3">Trap</button><button id="demo2">Percussion</button></div>
   <div id="multi" hidden><p>Kits in this file:</p><div class="row"><span id="pbtn" class="row"></span><select id="preset" aria-label="Kit in this file"></select></div></div>
   <p id="status" role="status">Loading the Crocell kit…</p>
 </header>
@@ -191,10 +191,12 @@ function status(t, bad) { $('status').textContent = t; $('status').className = b
 // The built-in kit is one .sf2 cut into 4 MB pieces, so a dropped connection costs one piece and not the whole file.
 // Finished pieces are kept on the device: a second try carries on, and the kit opens offline. New kit = new folder name.
 const PIECE = 4194304, KITS = {
-  crocell: { dir: 'kit/crocell-1/', store: 'kitcheck-crocell-1', bytes: 54691450, name: 'Crocell drums' },
-  percussion: { dir: 'kit/percussion-1/', store: 'kitcheck-percussion-1', bytes: 19639812, name: 'Percussion' },
-  trap: { dir: 'kit/trap-2/', store: 'kitcheck-trap-2', bytes: 13166458, name: 'Trap' },
-  studio: { dir: 'kit/studio-1/', store: 'kitcheck-studio-1', bytes: 47749570, name: 'Studio' } };
+  crocell: { dir: 'kit/crocell-2/', store: 'kitcheck-crocell-2', bytes: 54691450, name: 'Crocell drums' },
+  drs: { dir: 'kit/drs-1/', store: 'kitcheck-drs-1', bytes: 49768808, name: 'DRS' },
+  muldjord: { dir: 'kit/muldjord-1/', store: 'kitcheck-muldjord-1', bytes: 48172678, name: 'Muldjord' },
+  studio: { dir: 'kit/studio-2/', store: 'kitcheck-studio-2', bytes: 47749570, name: 'Studio' },
+  trap: { dir: 'kit/trap-3/', store: 'kitcheck-trap-3', bytes: 13166458, name: 'Trap' },
+  percussion: { dir: 'kit/percussion-2/', store: 'kitcheck-percussion-2', bytes: 19639812, name: 'Percussion' } };
 let loading = false;
 async function piece(KIT, i, store) {
   const url = KIT.dir + String(i).padStart(2, '0') + '.bin', size = Math.min(PIECE, KIT.bytes - i * PIECE);
@@ -225,6 +227,7 @@ async function demo(which) {
 // Percussion alongside a drum kit: from the same file if it has a percussion kit, else the built-in set, fetched the first time a pattern needs it
 const hasIn = (z, k) => pick(z, k, 82).length > 0, isPerc = z => hasIn(z, 82) && (!hasIn(z, 38) || (hasIn(z, 88) && !hasIn(z, 108)));
 let percFont = null, percTry = null;
+const off = z => { const d = SF2.loud(font, z); return d === null || Math.abs(d) <= 1.5 ? 0 : d; };   // dB from the shared kit level; close enough counts as on it
 async function needPerc() {
   const p = PATS[st.pat].p; if (!kit.length || side.length || sideState === 'loading' || !Object.keys(p).some(id => ISPERC.has(id) && !by[id])) return;
   const main = Z; sideState = 'loading';
@@ -233,7 +236,7 @@ async function needPerc() {
     for (const q of font.presets.length < 7 ? font.presets : []) { const y = font.preset(q.i); if (isPerc(y)) { f = font; z = y; break; } }
     if (!f) { percTry = percTry || download(KITS.percussion, t => { if (sideState === 'loading') $('sub').textContent = t; }); try { percFont = percFont || SF2.parse(await percTry); } finally { percTry = null; } f = percFont; z = f.preset(f.presets[0].i); }
     if (main !== Z) { sideState = ''; return needPerc(); }
-    const a = level(font, Z, 38, 82), b = level(f, z, 38, 82); P.addSide(f, z, a !== null && b !== null ? a - b : 0);      // same loudness as this kit, judged on the snare
+    P.addSide(f, z, f === font ? 0 : off(Z));      // percussion is already at the shared kit level: follow this kit if it is off it
     side = PERC.filter(s => !by[s.id] && hasIn(z, s.key)).map(s => ({ ...s, side: true, keys: [s.key, ...s.hid.filter(k => hasIn(z, k))] })); for (const s of side) by[s.id] = s;
     sideState = ''; knobs(); if (!playing) { cur = barOf(false); draw(); }
   } catch (e) { sideState = 'failed'; $('sub').textContent = e.message + ' Tap the pattern again to retry.'; }
@@ -256,8 +259,8 @@ function choose(i) {
   by = Object.fromEntries(kit.map(s => [s.id, s])); last = {};
   if (!kit.length) return status('No sounds were found in this kit.', true);
   if (!by[st.sound]) st.sound = kit[0].id;
-  let pk = 0; for (const s of kit) for (const v of [82, 116]) { const z = pick(Z, s.key, v); if (z.length) pk = Math.max(pk, shape(font, z).peak * SF2.amp(SF2.zoneDb(z[0], v) + z[0].att)); }
-  auto = .55 / Math.max(.02, pk); P.setVol(auto * st.vol / 70);
+  auto = SF2.amp(4 - off(Z));                     // every kit plays at the same loudness; one that is off the shared level is brought to it, and the checks say so
+  P.setVol(auto * st.vol / 70);
   const p = font.presets.find(p => p.i === +i);
   status(`${fname} · ${p.name} · ${kit.length} sounds on ${kit.reduce((a, s) => a + s.keys.length, 0)} notes · ${(font.bytes / 1e6).toFixed(1)} MB`);
   $('credit').textContent = font.info ? 'Sound credit from the file: ' + font.info : '';
@@ -332,7 +335,7 @@ $('go').onclick = () => kit.length && (playing ? stop() : play());
 $('fillnow').onclick = async () => { if (!kit.length) return; wantFill = true; if (!playing) await play(); };
 for (const k of ['rr', 'human']) $(k).onclick = () => { st[k] = !st[k]; $(k).setAttribute('aria-pressed', st[k]); };
 $('every').onchange = e => st.every = +e.target.value; $('fill').onchange = e => st.fill = e.target.value;
-$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('demo3').onclick = () => demo('trap'); $('demo4').onclick = () => demo('studio'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = playing; choose(b.dataset.i); if (on) play(); }; $('preset').onchange = e => choose(e.target.value);
+$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('demo3').onclick = () => demo('trap'); $('demo4').onclick = () => demo('studio'); $('demo5').onclick = () => demo('drs'); $('demo6').onclick = () => demo('muldjord'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = playing; choose(b.dataset.i); if (on) play(); }; $('preset').onchange = e => choose(e.target.value);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; status('Opening ' + f.name + '…'); try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); halt(); } });
@@ -455,7 +458,7 @@ function checks() {
   if (by.ch && by.oh) add(cl.size === 1 && !cl.has(0) ? 'ok' : 'bad', cl.size === 1 && !cl.has(0) ? 'Closed hat cuts off the open hat' : 'The hats do not all choke each other', cl.size === 1 && !cl.has(0) ? 'All hat notes share one choke group.' : 'Every hat note needs the same exclusive class.');
   const short = std.filter(s => { const z = pick(Z, s.key, 82)[0]; return z.env.release < 1; }); add(short.length ? 'bad' : 'ok', short.length ? 'Some sounds would be cut short' : 'Tails ring out', short.length ? 'BMY releases each note after 50 ms, and these fade in under a second: ' + nm(short) : 'The release is long enough for BMY\'s short notes.');
   const L = i => level(font, Z, by[i].key, 82), lines = [];
-  if (by.sn) { const d = L('sn') - STD1; add(Math.abs(d) <= 1.5 ? 'ok' : 'warn', Math.abs(d) <= 1.5 ? 'Snare level matches Standard 1' : `Kit plays ${Math.abs(d).toFixed(1)} dB ${d < 0 ? 'under' : 'over'} Standard 1`, 'Measured on the snare at velocity 82. This page turns each file up or down so you can hear it properly.'); }
+  { const d = by.sn ? SF2.loud(font, Z) : null; if (d !== null) add(Math.abs(d) <= 1.5 ? 'ok' : 'warn', Math.abs(d) <= 1.5 ? 'Loudness matches the other BMY kits' : `Kit is ${Math.abs(d).toFixed(1)} dB ${d < 0 ? 'quieter' : 'louder'} than the BMY kits`, `Loudness of a rock beat, as the ear hears it: ${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} dB from the shared level (8 dB under Standard 1). This page evens it out as you listen.`); }
   if (by.sn && by.kk) { const d = L('kk') - L('sn'); add(d <= 4 ? 'ok' : 'warn', `Kick is ${Math.abs(d).toFixed(1)} dB ${d < 0 ? 'under' : 'over'} the snare`, 'Standard 1 has it about 1 dB over. Use the level sliders while a pattern plays to find the right balance.'); }
   const bad = C.filter(c => c[0] === 'bad').length, warn = C.filter(c => c[0] === 'warn').length;
   $('verdict').textContent = bad ? `${bad} ${bad > 1 ? 'problems' : 'problem'} to fix${warn ? `, ${warn} to look at` : ''}` : warn ? `No problems, ${warn} ${warn > 1 ? 'things' : 'thing'} to look at` : 'All checks passed';
@@ -465,7 +468,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.12';                                          // keep the same as version.json
+const VERSION = '1.13';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
