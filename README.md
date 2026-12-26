@@ -17,7 +17,7 @@ SoundFonts you open stay on your device. Nothing is uploaded.
 - `sw.js`: offline support
 - `kit/crocell-1/`: the built-in kit (11 sounds, 32 notes, 192 recorded hits), one `.sf2` cut into 4 MB pieces. `cat kit/crocell-1/*.bin > crocell.sf2` joins them
 
-There is no build step. Push to `main` and GitHub Pages updates.
+There is no build step. For each release, raise the version in **both** `version.json` and `index.html` (`VERSION`), then push to `main`. GitHub Pages updates in a few minutes, and the app's Update button lights up.
 
 ## Credits
 The built-in kit is made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
