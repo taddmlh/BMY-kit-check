@@ -29,18 +29,19 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 <header>
   <div class="top"><h1>BMY kit check</h1><span id="ver"></span><button id="update">Update</button></div>
   <p id="upmsg" role="status"></p>
-  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo2">Percussion</button></div>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo2">Percussion</button><button id="demo3">Trap</button></div>
   <div id="multi" hidden><p>Kits in this file:</p><div class="row"><span id="pbtn" class="row"></span><select id="preset" aria-label="Kit in this file"></select></div></div>
   <p id="status" role="status">Loading the Crocell kit…</p>
 </header>
 
 <style>
-#withp{margin:14px 0 6px}
+p.grp{margin:14px 0 6px}
 #grid{display:grid;gap:4px;margin:14px 0}
 .lane{display:grid;grid-template-columns:76px minmax(0,1fr) 46px;gap:8px;align-items:center;height:27px}
 .lane b{font-weight:500;font-size:15px;white-space:nowrap}
 .cells{display:grid;gap:2px;height:100%}.cells i{background:var(--cell);display:grid;grid-template:100%/100%;place-items:center;overflow:hidden}.cells i.beat{background:var(--cell2)}.cells i.now{background:#4a4a52}
 .cells i::after{content:"";width:calc(4px + var(--s)*3px);height:calc(4px + var(--s)*3px);max-width:96%;border-radius:4px;background:var(--c);display:var(--d,none)}
+.cells i.roll::after{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 5px)}
 .cells i.now::after{filter:brightness(1.5)}
 .lamps{display:flex;gap:3px}.lamps u{width:6px;height:6px;border-radius:50%;background:var(--line)}.lamps u.lit{background:var(--c)}
 #go{min-width:112px;background:var(--on);border-color:var(--on);color:#06202b;font-weight:600}
@@ -51,8 +52,10 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 <section>
   <h2>Patterns and fills</h2>
   <div class="row" id="pats"></div>
-  <p id="withp">With percussion</p>
+  <p class="grp">With percussion</p>
   <div class="row" id="pats2"></div>
+  <p class="grp">Trap</p>
+  <div class="row" id="pats3"></div>
   <div id="grid" aria-hidden="true"></div>
   <div class="row">
     <button id="go">Play</button><button id="fillnow">Fill now</button>
@@ -160,7 +163,13 @@ const PATS = [
   { n: 'Latin rock', bpm: 112, p: { rd: '5.3.4.3.5.3.4.3.', sn: '....5.......5...', kk: '5..4....5..4....', cw: '5...4...5...4...', cm: '3.2.4.2.3.2.3...', co: '............4.4.', cl: '......4.........' } },
   { n: 'Bossa', bpm: 128, p: { ss: '4..4..4...4..4..', kk: '4..34..34..34..3', sh: '4232423242324232', tr: '....3.......3...' } },
   { n: 'One drop', bpm: 76, p: { ch: '4.3.4.3.4.3.4.33', ss: '........5.......', kk: '........5.......', cb: '..4...4...4...4.', bh: '..........3.33..', bl: '...............4' } },
-  { n: 'Shuffle and shaker', bpm: 104, p: { ch: '5.34.35.34.3', sn: '...5.1...5.1', kk: '5....45.....', sh: '423423423423', tb: '...4.....4..' } }];
+  { n: 'Shuffle and shaker', bpm: 104, p: { ch: '5.34.35.34.3', sn: '...5.1...5.1', kk: '5....45.....', sh: '423423423423', tb: '...4.....4..' } },
+  // trap: roll = how many quick hits fill that one step
+  { n: 'Trap', g: 'trap', bpm: 140, p: { ch: '4.4.4.4.4.4.444.', sn: '........5.......', kk: '5.....5...5.....' }, roll: { ch: '..........3.2...' } },
+  { n: 'Trap rolls', g: 'trap', bpm: 146, p: { ch: '43434443434444.4', oh: '..............4.', rm: '........5.......', kk: '5..5......5..5..' }, roll: { ch: '.....2......32.2' } },
+  { n: 'Drill', g: 'trap', bpm: 142, p: { ch: '5..4..5...4..4..', sn: '........5.....5.', kk: '5......4..5..4..', ss: '...3......3.....' }, roll: { ch: '..........3.....' } },
+  { n: 'Slow bounce', g: 'trap', bpm: 74, p: { ch: '4343434343434344', sn: '....5.......5...', kk: '5..4...5..5....4', cp: '....4.......4...', cw: '..3...3.......3.' }, roll: { ch: '.......2...2..23' } },
+  { n: 'Trap with shaker', g: 'trap', bpm: 138, p: { ch: '4...4...4...4.4.', sn: '........5.......', kk: '5.....5..5......', sh: '4232423242324232', cv: '...3..3.....3...' }, roll: { ch: '............3.2.' } }];
 const F16 = [
   { n: 'Snare build', from: 0, p: { sn: '1122223333445566', kk: '4...4...4...4...' } },
   { n: 'Round the toms', from: 0, p: { sn: '5344............', th: '....5344........', tm: '........5344....', tf: '............5456', kk: '4...4...4...4...' } },
@@ -182,7 +191,8 @@ function status(t, bad) { $('status').textContent = t; $('status').className = b
 // Finished pieces are kept on the device: a second try carries on, and the kit opens offline. New kit = new folder name.
 const PIECE = 4194304, KITS = {
   crocell: { dir: 'kit/crocell-1/', store: 'kitcheck-crocell-1', bytes: 54691450, name: 'Crocell drums' },
-  percussion: { dir: 'kit/percussion-1/', store: 'kitcheck-percussion-1', bytes: 19639812, name: 'Percussion' } };
+  percussion: { dir: 'kit/percussion-1/', store: 'kitcheck-percussion-1', bytes: 19639812, name: 'Percussion' },
+  trap: { dir: 'kit/trap-1/', store: 'kitcheck-trap-1', bytes: 12226026, name: 'Trap' } };
 let loading = false;
 async function piece(KIT, i, store) {
   const url = KIT.dir + String(i).padStart(2, '0') + '.bin', size = Math.min(PIECE, KIT.bytes - i * PIECE);
@@ -266,7 +276,8 @@ function barOf(fill) {
   for (const [src, a, b] of [[P0.p, 0, f ? f.from : n], [f ? f.p : {}, f ? f.from : n, n]]) for (const id in src) for (let i = a; i < (src === P0.p && ISPERC.has(id) ? n : b); i++) if (src[id][i] !== '.') put(id, i, +src[id][i]);
   if (crash) { put('cr', 0, 5); if (by.kk) put('kk', 0, 5); const cr = sub('cr'); if (cr !== 'ch' && out.ch) out.ch[0] = 0; crash = false; }
   if (f) crash = true;
-  return { n, out, fill: f && f.n, miss };
+  const roll = {}; for (const id in P0.roll || {}) if (out[id] && (sub(id) === id)) roll[id] = Array.from(P0.roll[id], (c, i) => !f || i < f.from ? +c || 1 : 1);
+  return { n, out, fill: f && f.n, miss, roll };
 }
 function tick() {
   const c = P.ctx; if (!c || c.state !== 'running') return;
@@ -277,7 +288,8 @@ function tick() {
     for (const id in cur.out) {
       const l = cur.out[id][step]; if (!l) continue;
       const s = by[id], h = st.human, v = Math.max(1, Math.min(127, Math.round((LV[l - 1] + (h ? Math.random() * 10 - 5 : 0)) * st.feel / 100)));
-      const k = next(s); lamps[id] = k; P.hit(s.keys[k], v, nextT + (h && step ? Math.random() * .008 : 0), s.bus, s.side);
+      const m = cur.roll[id] ? cur.roll[id][step] : 1, gap = 60 / st.bpm * 4 / cur.n / m, late = h && step ? Math.random() * .008 : 0;
+      for (let j = 0; j < m; j++) { const k = next(s); lamps[id] = k; P.hit(s.keys[k], j ? Math.max(1, Math.round(v * (.72 + .2 * j / m))) : v, nextT + late + j * gap, s.bus, s.side); }
     }
     evq.push({ t: nextT, step, lamps }); nextT += 60 / st.bpm * 4 / cur.n; if (++step >= cur.n) { step = 0; bar++; }
   }
@@ -298,15 +310,15 @@ function paint() {
 }
 function draw(b = cur) {
   const main = kit.filter(s => !s.extra), ids = (main.length > 12 ? main.filter(s => b.out[s.id] || PATS[st.pat].p[s.id]) : main).map(s => s.id), lanes = (ids.length ? ids : kit.slice(0, 8).map(s => s.id)).concat(side.filter(s => PATS[st.pat].p[s.id]).map(s => s.id));
-  $('grid').innerHTML = lanes.map(id => { const s = by[id], a = b.out[id] || []; return `<div class="lane" data-id="${id}" style="--c:${s.c}"><b>${esc(s.name)}</b><div class="cells" style="grid-template-columns:repeat(${b.n},minmax(0,1fr))">${Array.from({ length: b.n }, (_, i) => `<i class="${i % (b.n / 4) ? '' : 'beat'}" style="--s:${a[i] || 0};--d:${a[i] ? 'block' : 'none'}"></i>`).join('')}</div><div class="lamps">${s.keys.map(() => '<u></u>').join('')}</div></div>`; }).join('');
+  $('grid').innerHTML = lanes.map(id => { const s = by[id], a = b.out[id] || []; return `<div class="lane" data-id="${id}" style="--c:${s.c}"><b>${esc(s.name)}</b><div class="cells" style="grid-template-columns:repeat(${b.n},minmax(0,1fr))">${Array.from({ length: b.n }, (_, i) => `<i class="${i % (b.n / 4) ? '' : 'beat'}${b.roll && b.roll[id] && b.roll[id][i] > 1 ? ' roll' : ''}" style="--s:${a[i] || 0};--d:${a[i] ? 'block' : 'none'}"></i>`).join('')}</div><div class="lamps">${s.keys.map(() => '<u></u>').join('')}</div></div>`; }).join('');
   if (sideState) return;
   const nm = DRUMS.concat(PERC).filter(s => b.miss.has(s.id)).map(s => s.name.toLowerCase());
   $('sub').textContent = nm.length ? `This file has no ${nm.join(' or ')}, so those hits are left out or played by another sound.` : '';
 }
 // ---------- controls ----------
-PATS.forEach((p, i) => { $(Object.keys(p.p).some(id => ISPERC.has(id)) ? 'pats2' : 'pats').insertAdjacentHTML('beforeend', `<button id="pat${i}" data-i="${i}">${p.n}</button>`); });
+PATS.forEach((p, i) => { $(p.g === 'trap' ? 'pats3' : Object.keys(p.p).some(id => ISPERC.has(id)) ? 'pats2' : 'pats').insertAdjacentHTML('beforeend', `<button id="pat${i}" data-i="${i}">${p.n}</button>`); });
 function patUI() { PATS.forEach((p, i) => $('pat' + i).setAttribute('aria-pressed', i === st.pat)); }
-$('pats').onclick = $('pats2').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } if (sideState === 'failed') sideState = ''; needPerc(); };
+$('pats').onclick = $('pats2').onclick = $('pats3').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } if (sideState === 'failed') sideState = ''; needPerc(); };
 function fills() { const F = Object.values(PATS[st.pat].p)[0].length === 12 ? F12 : F16; $('fill').innerHTML = '<option value="turn">All fills in turn</option>' + F.map((f, i) => `<option value="${i}">${f.n}</option>`).join(''); $('fill').value = st.fill; }
 function knobs() {
   const buses = [...new Set(kit.filter(s => !s.extra).concat(side).map(s => s.bus))], sg = v => (v > 0 ? '+' : '') + v + ' dB';
@@ -318,7 +330,7 @@ $('go').onclick = () => kit.length && (playing ? stop() : play());
 $('fillnow').onclick = async () => { if (!kit.length) return; wantFill = true; if (!playing) await play(); };
 for (const k of ['rr', 'human']) $(k).onclick = () => { st[k] = !st[k]; $(k).setAttribute('aria-pressed', st[k]); };
 $('every').onchange = e => st.every = +e.target.value; $('fill').onchange = e => st.fill = e.target.value;
-$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); }; $('preset').onchange = e => choose(e.target.value);
+$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('demo3').onclick = () => demo('trap'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); }; $('preset').onchange = e => choose(e.target.value);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; status('Opening ' + f.name + '…'); try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); halt(); } });
@@ -415,7 +427,7 @@ function checks() {
   const C = [], add = (k, t, d) => C.push([k, t, d]), main = kit.filter(s => !s.extra), std = main.length ? main : kit, nm = a => a.map(s => s.name.toLowerCase()).join(', ');
   const gone = (main.some(s => PERC.some(p => p.id === s.id)) ? PERC.concat(DRUMS) : DRUMS).filter(s => !by[s.id]);
   add(gone.length ? 'warn' : 'ok', gone.length ? `${main.length} of ${main.length + gone.length} kit sounds present` : 'All kit sounds present', gone.length ? 'Missing: ' + nm(gone) + '. Expected for a first-stage test file.' : 'Each one is on its GM note.');
-  const few = main.filter(s => s.keys.length < s.want); add(few.length ? 'warn' : 'ok', few.length ? 'Some sounds have fewer variations than the full map' : 'All variations present', few.length ? few.map(s => `${s.name} ${s.keys.length} of ${s.want}`).join(', ') + '. The first-stage test only varies closed hat and snare.' : 'Every hidden note plays.');
+  const few = main.filter(s => s.keys.length < s.want); add(few.length ? 'warn' : 'ok', few.length ? 'Some sounds have fewer variations than the full map' : 'All variations present', few.length ? few.map(s => `${s.name} ${s.keys.length} of ${s.want}`).join(', ') + '. That is fine for an electronic kit or a first test, but an acoustic kit should have them all.' : 'Every hidden note plays.');
   let worst = 0, who = '', drop = [], hole = [];
   for (const s of std) for (const k of s.keys) {
     const r = level(font, Z, k, 82); let p = -1e9, dr = 0, h = 0;
@@ -451,7 +463,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.9';                                          // keep the same as version.json
+const VERSION = '1.10';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
