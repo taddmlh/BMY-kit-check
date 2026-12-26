@@ -29,7 +29,7 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 <header>
   <div class="top"><h1>BMY kit check</h1><span id="ver"></span><button id="update">Update</button></div>
   <p id="upmsg" role="status"></p>
-  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo5">DRS</button><button id="demo6">Muldjord</button><button id="demo4">Studio</button><button id="demo3">Trap</button><button id="demo2">Percussion</button></div>
+  <div class="row"><label class="file">Open SoundFont<input id="file" type="file"></label><button id="demo">Crocell drums</button><button id="demo5">DRS</button><button id="demo6">Muldjord</button><button id="demo4">Studio</button><button id="demo3">Trap</button><button id="demo7">Standard</button><button id="demo8">Jazz</button><button id="demo9">Brush</button><button id="demo10">808/909</button><button id="demo2">Percussion</button></div>
   <div id="multi" hidden><p>Kits in this file:</p><div class="row"><span id="pbtn" class="row"></span><select id="preset" aria-label="Kit in this file"></select></div></div>
   <p id="status" role="status">Loading the Crocell kit…</p>
 </header>
@@ -196,6 +196,10 @@ const PIECE = 4194304, KITS = {
   muldjord: { dir: 'kit/muldjord-2/', store: 'kitcheck-muldjord-2', bytes: 48304710, name: 'Muldjord' },
   studio: { dir: 'kit/studio-2/', store: 'kitcheck-studio-2', bytes: 47749570, name: 'Studio' },
   trap: { dir: 'kit/trap-5/', store: 'kitcheck-trap-5', bytes: 13166458, name: 'Trap' },
+  standard: { dir: 'kit/standard-1/', store: 'kitcheck-standard-1', bytes: 22418786, name: 'Standard' },
+  jazz: { dir: 'kit/jazz-1/', store: 'kitcheck-jazz-1', bytes: 20931280, name: 'Jazz' },
+  brush: { dir: 'kit/brush-1/', store: 'kitcheck-brush-1', bytes: 19854592, name: 'Brush' },
+  tr: { dir: 'kit/tr-1/', store: 'kitcheck-tr-1', bytes: 1727636, name: '808/909' },
   percussion: { dir: 'kit/percussion-4/', store: 'kitcheck-percussion-4', bytes: 19639812, name: 'Percussion' } };
 let loading = false;
 async function piece(KIT, i, store) {
@@ -335,7 +339,7 @@ $('go').onclick = () => kit.length && (playing ? stop() : play());
 $('fillnow').onclick = async () => { if (!kit.length) return; wantFill = true; if (!playing) await play(); };
 for (const k of ['rr', 'human']) $(k).onclick = () => { st[k] = !st[k]; $(k).setAttribute('aria-pressed', st[k]); };
 $('every').onchange = e => st.every = +e.target.value; $('fill').onchange = e => st.fill = e.target.value;
-$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('demo3').onclick = () => demo('trap'); $('demo4').onclick = () => demo('studio'); $('demo5').onclick = () => demo('drs'); $('demo6').onclick = () => demo('muldjord'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = playing; choose(b.dataset.i); if (on) play(); }; $('preset').onchange = e => choose(e.target.value);
+$('demo').onclick = () => demo('crocell'); $('demo2').onclick = () => demo('percussion'); $('demo3').onclick = () => demo('trap'); $('demo4').onclick = () => demo('studio'); $('demo5').onclick = () => demo('drs'); $('demo6').onclick = () => demo('muldjord'); $('demo7').onclick = () => demo('standard'); $('demo8').onclick = () => demo('jazz'); $('demo9').onclick = () => demo('brush'); $('demo10').onclick = () => demo('tr'); $('pbtn').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = playing; choose(b.dataset.i); if (on) play(); }; $('preset').onchange = e => choose(e.target.value);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; status('Opening ' + f.name + '…'); try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) try { open(await f.arrayBuffer(), f.name); } catch (x) { status(x.message, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); halt(); } });
@@ -468,7 +472,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.19';                                          // keep the same as version.json
+const VERSION = '1.20';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
