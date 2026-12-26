@@ -114,6 +114,7 @@
 
   // a room made from noise: a few early reflections, then a tail that gets duller as it fades.
   // size 0..100: a booth (0.25 s) to a hall (2.4 s)
+  const fader = v => Math.pow(v / 100, 2);           // 0..100 to gain: 100 = 0 dB, 50 = -12 dB, 0 = off
   const roomTime = size => .25 + 2.15 * Math.pow(size / 100, 1.5);
   function room(c, size) {
     const sr = c.sampleRate, T = roomTime(size), n = Math.round((T * 1.05 + .06) * sr), b = c.createBuffer(2, n, sr), w = .6 + size / 100 * 1.4; let seed = 7;
@@ -130,7 +131,7 @@
 
   // ---------- player ----------
   class Player {
-    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; this.fx = { on: true, room: 35, mix: 0, tone: 0, punch: 0 }; }
+    constructor() { this.voices = []; this.trim = {}; this.bus = {}; this.vol = 1; this.fx = { on: true, room: 35, dry: 100, wet: 0, tone: 0, punch: 0 }; }
     start() {                                       // call from a tap
       if (!this.ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
@@ -155,7 +156,7 @@
     setFx(f) {
       Object.assign(this.fx, f); if (!this.mix) return; const x = this.fx, on = x.on ? 1 : 0, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .015);
       to(this.lo.gain, -on * x.tone / 50 * 5); to(this.hi.gain, on * x.tone / 50 * 6);
-      const m = on * x.mix / 100 * Math.PI / 2; to(this.dry.gain, Math.max(0, Math.cos(m))); to(this.wet.gain, Math.sin(m));   // 0 = only dry, 100 = only room
+      to(this.dry.gain, on ? fader(x.dry) : 1); to(this.wet.gain, on * fader(x.wet));       // two separate faders
       if (x.room !== this.size) { clearTimeout(this.tm); if (this.size === null) this.resize(); else this.tm = setTimeout(() => this.resize(), 120); }
     }
     resize() {                                      // new room fades in while the old one fades out
@@ -207,6 +208,6 @@
     }
     stop() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const v of this.voices) { v.cut.gain.setTargetAtTime(0, t, .008); try { v.s.stop(Math.max(t, v.t) + .06); } catch (e) { } } this.voices = []; }
   }
-  const api = { parse, pick, level, shape, zoneDb, db, amp, roomTime, Player };
+  const api = { parse, pick, level, shape, zoneDb, db, amp, roomTime, fader, Player };
   if (typeof module !== 'undefined') module.exports = api; else root.SF2 = api;
 })(typeof window !== 'undefined' ? window : globalThis);
