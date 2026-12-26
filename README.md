@@ -15,9 +15,9 @@ SoundFonts you open stay on your device. Nothing is uploaded.
 - `index.html`: the app
 - `sf2.js`: SoundFont reader, loudness maths and player
 - `sw.js`: offline support
-- `crocell.sf2`: the built-in kit (11 sounds, 32 notes, 192 recorded hits)
+- `kit/crocell-1/`: the built-in kit (11 sounds, 32 notes, 192 recorded hits), one `.sf2` cut into 4 MB pieces. `cat kit/crocell-1/*.bin > crocell.sf2` joins them
 
 There is no build step. Push to `main` and GitHub Pages updates.
 
 ## Credits
-`crocell.sf2` is made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
+The built-in kit is made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
