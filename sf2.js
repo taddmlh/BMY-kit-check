@@ -164,7 +164,8 @@
       conv.normalize = false; conv.buffer = room(c, this.size); this.cut.connect(conv); conv.connect(g); g.connect(this.wet); this.space = { conv, g };
       if (old) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .08); old.g.gain.setValueAtTime(1, t); old.g.gain.linearRampToValueAtTime(0, t + .08); setTimeout(() => { this.cut.disconnect(old.conv); old.g.disconnect(); }, 250); }
     }
-    load(font, Z) { this.stop(); this.font = font; this.Z = Z; this.cache = new Map(); }
+    load(font, Z) { this.stop(); this.font = font; this.Z = Z; this.cache = new Map(); this.side = null; }
+    addSide(font, Z, gain) { this.side = { font, Z, cache: new Map(), gain }; }      // a second kit played at the same time, like BMY's one-shot sampler
     setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; }
     setTrim(name, d) { this.trim[name] = d; if (this.bus[name]) this.bus[name].gain.value = amp(d); }
     dest(name) {
@@ -172,24 +173,25 @@
       if (!this.bus[name]) { const g = this.ctx.createGain(); g.gain.value = amp(this.trim[name] || 0); g.connect(this.mix); const s = this.ctx.createGain(); s.gain.value = name === 'Kick' ? .35 : 1; g.connect(s); s.connect(this.send); this.bus[name] = g; }
       return this.bus[name];
     }
-    buffer(z) {
-      const id = z.a + ':' + z.b; let b = this.cache.get(id);
+    buffer(z, K) {
+      const id = z.a + ':' + z.b; let b = K.cache.get(id);
       if (!b) {
-        const n = z.b - z.a; b = this.ctx.createBuffer(1, n, z.sr); const d = b.getChannelData(0), p = this.font.pcm;
-        for (let i = 0; i < n; i++) d[i] = p[z.a + i] / 32768; this.cache.set(id, b);
+        const n = z.b - z.a; b = this.ctx.createBuffer(1, n, z.sr); const d = b.getChannelData(0), p = K.font.pcm;
+        for (let i = 0; i < n; i++) d[i] = p[z.a + i] / 32768; K.cache.set(id, b);
       }
       return b;
     }
     // BMY sends the note-off 50 ms after the note-on, so this does too
-    hit(key, vel, when, bus) {
-      const c = this.ctx, t = Math.max(when || 0, c.currentTime + .003), zs = pick(this.Z, key, vel);
-      const cls = new Set(zs.map(z => z.cls).filter(Boolean));
+    hit(key, vel, when, bus, side) {
+      const K = side ? this.side : this; if (!K) return 0;
+      const c = this.ctx, t = Math.max(when || 0, c.currentTime + .003), zs = pick(K.Z, key, vel), group = z => z.cls ? (side ? 's' : 'm') + z.cls : 0;
+      const cls = new Set(zs.map(group).filter(Boolean));
       this.voices = this.voices.filter(v => v.end > c.currentTime);
       for (const v of this.voices) if (v.t < t && cls.has(v.cls)) v.cut.gain.setTargetAtTime(0, t, .004);
       for (const z of zs) {
         const s = c.createBufferSource(), g = c.createGain(), cut = c.createGain(), p = c.createStereoPanner();
-        s.buffer = this.buffer(z); s.playbackRate.value = rate(z, key); p.pan.value = z.pan;
-        const e = z.env, top = amp(zoneDb(z, vel)), at = t + (e.delay > .002 ? e.delay : 0), up = at + e.attack, off = Math.max(t + .05, up);
+        s.buffer = this.buffer(z, K); s.playbackRate.value = rate(z, key); p.pan.value = z.pan;
+        const e = z.env, top = amp(zoneDb(z, vel) + (side ? K.gain : 0)), at = t + (e.delay > .002 ? e.delay : 0), up = at + e.attack, off = Math.max(t + .05, up);
         g.gain.setValueAtTime(e.attack > .002 ? 0 : top, t); if (e.attack > .002) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(top, up); }
         const fall = Math.max(0, off - up - e.hold), dec = Math.min(e.sustain, fall / Math.max(.001, e.decay) * 100);
         if (dec > .01) { g.gain.setValueAtTime(top, up + e.hold); g.gain.exponentialRampToValueAtTime(Math.max(1e-5, top * amp(-dec)), off); }
@@ -202,7 +204,7 @@
         cut.connect(p); p.connect(this.dest(bus));
         const end = Math.min(off + e.release, t + s.buffer.duration / s.playbackRate.value) + .05;
         s.start(at); s.stop(end); s.onended = () => p.disconnect();
-        this.voices.push({ t, end, cls: z.cls, cut, s });
+        this.voices.push({ t, end, cls: group(z), cut, s });
       }
       return zs.length;
     }

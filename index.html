@@ -35,6 +35,7 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 </header>
 
 <style>
+#withp{margin:14px 0 6px}
 #grid{display:grid;gap:4px;margin:14px 0}
 .lane{display:grid;grid-template-columns:76px minmax(0,1fr) 46px;gap:8px;align-items:center;height:27px}
 .lane b{font-weight:500;font-size:15px;white-space:nowrap}
@@ -50,6 +51,8 @@ header .row{margin-top:14px}.top{display:flex;flex-wrap:wrap;align-items:center;
 <section>
   <h2>Patterns and fills</h2>
   <div class="row" id="pats"></div>
+  <p id="withp">With percussion</p>
+  <div class="row" id="pats2"></div>
   <div id="grid" aria-hidden="true"></div>
   <div class="row">
     <button id="go">Play</button><button id="fillnow">Fill now</button>
@@ -134,7 +137,8 @@ const DRUMS = [
   D('cr', 'Crash', 49, [105], YELLOW, 'Cymbals'), D('rd', 'Ride', 51, [98, 99], YELLOW, 'Cymbals'), D('oh', 'Open hat', 46, [102, 103], ORANGE, 'Hats'), D('ch', 'Closed hat', 42, [88, 89, 90, 91], ORANGE, 'Hats'),
   D('sn', 'Snare', 38, [92, 93, 94, 95], BLUE, 'Snare'), D('rm', 'Rimshot', 40, [104], SKY, 'Snare'), D('ss', 'Side stick', 37, [100, 101], SKY, 'Snare'), D('kk', 'Kick', 36, [96, 97], RED, 'Kick'),
   D('th', 'High tom', 48, [106], PURPLE, 'Toms'), D('tm', 'Mid tom', 47, [107], PURPLE, 'Toms'), D('tf', 'Floor tom', 43, [108], PURPLE, 'Toms')];
-const PERC = [D('sh', 'Shaker', 82, [88, 89, 90], GREEN, 'Percussion'), D('tb', 'Tambourine', 54, [91, 92, 93], GREEN, 'Percussion'), D('cb', 'Cabasa', 69, [94, 95, 96], GREEN, 'Percussion'), D('cm', 'Conga mute', 62, [97, 98], GREEN, 'Percussion'), D('co', 'Conga open', 63, [99, 100], GREEN, 'Percussion'), D('cl', 'Conga low', 64, [101, 102], GREEN, 'Percussion'), D('bh', 'Bongo high', 60, [103, 104], GREEN, 'Percussion'), D('bl', 'Bongo low', 61, [105, 106], GREEN, 'Percussion')];
+const PERC = [D('sh', 'Shaker', 82, [88, 89, 90], GREEN, 'Percussion'), D('tb', 'Tambourine', 54, [91, 92, 93], GREEN, 'Percussion'), D('cb', 'Cabasa', 69, [94, 95, 96], GREEN, 'Percussion'), D('cm', 'Conga mute', 62, [97, 98], GREEN, 'Percussion'), D('co', 'Conga open', 63, [99, 100], GREEN, 'Percussion'), D('cl', 'Conga low', 64, [101, 102], GREEN, 'Percussion'), D('bh', 'Bongo high', 60, [103, 104], GREEN, 'Percussion'), D('bl', 'Bongo low', 61, [105, 106], GREEN, 'Percussion'),
+  D('cw', 'Cowbell', 56, [], GREEN, 'Percussion'), D('cp', 'Hand clap', 39, [], GREEN, 'Percussion'), D('cv', 'Claves', 75, [], GREEN, 'Percussion'), D('tr', 'Triangle', 81, [], GREEN, 'Percussion')], ISPERC = new Set(PERC.map(s => s.id));
 const GMN = 'High Q,Slap,Scratch push,Scratch pull,Sticks,Square click,Metronome click,Metronome bell,Kick 2,Kick,Side stick,Snare,Hand clap,Electric snare,Low floor tom,Closed hat,High floor tom,Pedal hat,Low tom,Open hat,Low-mid tom,Hi-mid tom,Crash 1,High tom,Ride 1,China,Ride bell,Tambourine,Splash,Cowbell,Crash 2,Vibraslap,Ride 2,High bongo,Low bongo,Conga mute,Conga open,Conga low,High timbale,Low timbale,High agogo,Low agogo,Cabasa,Maracas,Short whistle,Long whistle,Short guiro,Long guiro,Claves,High woodblock,Low woodblock,Cuica mute,Cuica open,Triangle mute,Triangle open,Shaker,Jingle bell,Belltree,Castanets,Surdo mute,Surdo open'.split(',');   // notes 27 to 87
 const LV = [28, 46, 66, 82, 102, 116], NAMES = ['Ghost', 'Soft', 'Normal 1', 'Normal 2', 'Accent 1', 'Accent 2'], target = v => 36 * Math.log10(v / 82), STD1 = db(.13355), TOP = target(127), full = v => target(v) - TOP;   // chart: 0 dB = target level at velocity 127
 // ---------- patterns: 1 ghost to 6 top accent ----------
@@ -146,9 +150,17 @@ const PATS = [
   { n: 'Tom groove', bpm: 108, p: { ch: '4...4...4...4...', sn: '....5.......5..1', tf: '4.33..3.4.33..3.', kk: '5.....4.5.......' } },
   { n: 'Ride groove', bpm: 118, p: { rd: '5.3.4.3.5.3.4.33', rm: '....5.......5...', sn: '.......1.1.....1', kk: '5..4..5...4.....' } },
   { n: 'Side stick ballad', bpm: 72, p: { ch: '4.2.3.2.4.2.3.2.', oh: '..............3.', ss: '....4.......4..2', kk: '5......34.......' } },
-  { n: 'Shaker and congas', bpm: 104, p: { sh: '5343534353435343', tb: '....4.......4...', cm: '3..2..3...2.3...', co: '......4.......4.', cl: '...........4...3', kk: '5.......5.......' } },
   { n: 'Hat run', bpm: 100, p: { ch: '4444444444444444' } },
-  { n: 'Snare ghosts', bpm: 92, p: { sn: '5111511151115111', kk: '4.......4.......' } }];
+  { n: 'Snare ghosts', bpm: 92, p: { sn: '5111511151115111', kk: '4.......4.......' } },
+  // with percussion
+  { n: 'Shaker and congas', bpm: 104, p: { ss: '....4.......4...', kk: '5.....4.5.......', sh: '5343534353435343', cm: '3..2..3...2.3...', co: '......4.......4.', cl: '...........4...3' } },
+  { n: 'Baggy', bpm: 100, p: { ch: '5.3.4.3.5.3.4.3.', sn: '....5..1.1..5..1', kk: '5.4....3..5.....', sh: '4253425342534253', tb: '....4.......4.3.' } },
+  { n: 'Soul tambourine', bpm: 124, p: { ch: '4.3.4.3.4.3.4.3.', sn: '....5.......5...', kk: '5.....4.5.4.....', tb: '3.3.5.3.3.3.5.33' } },
+  { n: 'Disco', bpm: 118, p: { ch: '4.3.4.3.4.3.4.3.', oh: '..5...5...5...5.', sn: '....5.......5...', kk: '5...5...5...5...', cp: '....4.......4...', tb: '3434343434343434', bh: '..3..3....3..33.' } },
+  { n: 'Latin rock', bpm: 112, p: { rd: '5.3.4.3.5.3.4.3.', sn: '....5.......5...', kk: '5..4....5..4....', cw: '5...4...5...4...', cm: '3.2.4.2.3.2.3...', co: '............4.4.', cl: '......4.........' } },
+  { n: 'Bossa', bpm: 128, p: { ss: '4..4..4...4..4..', kk: '4..34..34..34..3', sh: '4232423242324232', tr: '....3.......3...' } },
+  { n: 'One drop', bpm: 76, p: { ch: '4.3.4.3.4.3.4.33', ss: '........5.......', kk: '........5.......', cb: '..4...4...4...4.', bh: '..........3.33..', bl: '...............4' } },
+  { n: 'Shuffle and shaker', bpm: 104, p: { ch: '5.34.35.34.3', sn: '...5.1...5.1', kk: '5....45.....', sh: '423423423423', tb: '...4.....4..' } }];
 const F16 = [
   { n: 'Snare build', from: 0, p: { sn: '1122223333445566', kk: '4...4...4...4...' } },
   { n: 'Round the toms', from: 0, p: { sn: '5344............', th: '....5344........', tm: '........5344....', tf: '............5456', kk: '4...4...4...4...' } },
@@ -158,11 +170,11 @@ const F16 = [
 const F12 = [
   { n: 'Snare build', from: 0, p: { sn: '112223344566', kk: '4..4..4..4..' } }, { n: 'Round the toms', from: 0, p: { sn: '534.........', th: '...534......', tm: '......534...', tf: '.........546', kk: '4..4..4..4..' } },
   { n: 'Half bar', from: 6, p: { sn: '......534...', tf: '.........546', kk: '......4.....' } }, { n: 'Hands and feet', from: 0, p: { sn: '5..5..5..5..', tf: '.4..4..4..5.', kk: '..5..5..5..5' } }, { n: 'Last beat', from: 9, p: { sn: '.........356' } }];
-const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'], rm: ['sn'], ss: ['rm', 'sn'], sh: ['ch'], tb: ['sn'], cm: ['ss', 'rm', 'sn'], co: ['th', 'tm', 'sn'], cl: ['tf', 'tm', 'sn'] };
+const BACK = { th: ['tm', 'tf', 'sn'], tm: ['th', 'tf', 'sn'], tf: ['tm', 'th', 'sn'], cr: ['oh', 'ch'], rd: ['ch'], ch: ['rd'], oh: ['ch'], rm: ['sn'], ss: ['rm', 'sn'] };
 
 const P = new SF2.Player();
 const st = { pat: 0, rr: true, human: true, every: 4, fill: 'turn', bpm: 112, feel: 100, vol: 70, pv: 82, fx: { on: true, room: 35, dry: 100, wet: 0, tone: 0, punch: 0 }, trim: {}, sound: 'sn' };
-let font = null, Z = [], fname = '', kit = [], by = {}, playing = false, timer = 0, bar = 0, step = 0, nextT = 0, cur = null, wantFill = false, turn = 0, crash = false, last = {}, evq = [], runT = 0, mark = null, auto = 1;
+let font = null, Z = [], fname = '', kit = [], by = {}, playing = false, timer = 0, bar = 0, step = 0, nextT = 0, cur = null, wantFill = false, turn = 0, crash = false, last = {}, evq = [], runT = 0, mark = null, auto = 1, side = [], sideState = '';
 
 // ---------- loading ----------
 function status(t, bad) { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; }
@@ -182,17 +194,37 @@ async function piece(KIT, i, store) {
     if (store) store.put(url, new Response(b.slice(0))).catch(() => { }); return b;
   } catch (e) { if (n >= 3) throw e; await new Promise(k => setTimeout(k, 600 * (n + 1))); }
 }
-async function demo(which) {
-  if (loading) return; loading = true; const KIT = KITS[which];
-  const count = Math.ceil(KIT.bytes / PIECE), mb = n => Math.round(n / 1e6); let done = 0;
+async function download(KIT, tell) {
+  const count = Math.ceil(KIT.bytes / PIECE), mb = n => Math.round(n / 1e6); let done = 0, next = 0;
   try {
-    status(`Loading ${KIT.name}…`);
-    const store = window.caches ? await caches.open(KIT.store).catch(() => null) : null, all = new Uint8Array(KIT.bytes); let next = 0;
-    await Promise.all([0, 1, 2].map(async () => { while (next < count) { const i = next++, b = await piece(KIT, i, store); all.set(new Uint8Array(b), i * PIECE); done += b.byteLength; status(`Loading ${KIT.name}: ${mb(done)} of ${mb(KIT.bytes)} MB`); } }));
-    open(all.buffer, KIT.name);
+    const store = window.caches ? await caches.open(KIT.store).catch(() => null) : null, all = new Uint8Array(KIT.bytes);
+    await Promise.all([0, 1, 2].map(async () => { while (next < count) { const i = next++, b = await piece(KIT, i, store); all.set(new Uint8Array(b), i * PIECE); done += b.byteLength; tell(`Loading ${KIT.name}: ${mb(done)} of ${mb(KIT.bytes)} MB`); } }));
+    return all.buffer;
+  } catch (e) { throw new Error(`${KIT.name} stopped loading at ${mb(done)} of ${mb(KIT.bytes)} MB (${e.message}).`); }
+}
+async function demo(which) {
+  if (loading) return; loading = true; const KIT = KITS[which]; status(`Loading ${KIT.name}…`);
+  try {
+    open(await download(KIT, status), KIT.name);
     if (window.caches) for (const k of await caches.keys()) if ((k.startsWith('kitcheck-') && !Object.values(KITS).some(x => x.store === k)) || k.startsWith('kc-sounds')) caches.delete(k);
-  } catch (e) { status(`${KIT.name} stopped loading at ${mb(done)} of ${mb(KIT.bytes)} MB (${e.message}). Tap ${KIT.name} to carry on from there.`, true); }
+  } catch (e) { status(e.message + ` Tap ${KIT.name} to carry on from there.`, true); }
   loading = false;
+}
+// Percussion alongside a drum kit: from the same file if it has a percussion kit, else the built-in set, fetched the first time a pattern needs it
+const hasIn = (z, k) => pick(z, k, 82).length > 0, isPerc = z => hasIn(z, 82) && (!hasIn(z, 38) || (hasIn(z, 88) && !hasIn(z, 108)));
+let percFont = null, percTry = null;
+async function needPerc() {
+  const p = PATS[st.pat].p; if (!kit.length || side.length || sideState === 'loading' || !Object.keys(p).some(id => ISPERC.has(id) && !by[id])) return;
+  const main = Z; sideState = 'loading';
+  try {
+    let f = null, z = null;
+    for (const q of font.presets.length < 7 ? font.presets : []) { const y = font.preset(q.i); if (isPerc(y)) { f = font; z = y; break; } }
+    if (!f) { percTry = percTry || download(KITS.percussion, t => { if (sideState === 'loading') $('sub').textContent = t; }); try { percFont = percFont || SF2.parse(await percTry); } finally { percTry = null; } f = percFont; z = f.preset(f.presets[0].i); }
+    if (main !== Z) { sideState = ''; return needPerc(); }
+    const a = level(font, Z, 38, 82), b = level(f, z, 38, 82); P.addSide(f, z, a !== null && b !== null ? a - b : 0);      // same loudness as this kit, judged on the snare
+    side = PERC.filter(s => !by[s.id] && hasIn(z, s.key)).map(s => ({ ...s, side: true, keys: [s.key, ...s.hid.filter(k => hasIn(z, k))] })); for (const s of side) by[s.id] = s;
+    sideState = ''; knobs(); if (!playing) { cur = barOf(false); draw(); }
+  } catch (e) { sideState = 'failed'; $('sub').textContent = e.message + ' Tap the pattern again to retry.'; }
 }
 function open(buf, name) {
   const f = SF2.parse(buf); if (!f.presets.length) throw new Error('This file has no kits in it.');
@@ -203,7 +235,8 @@ function open(buf, name) {
 }
 function choose(i) {
   stop(); halt(); $('preset').value = i; for (const b of $('pbtn').children) b.setAttribute('aria-pressed', b.dataset.i == i); Z = font.preset(+i); P.load(font, Z);
-  const has = k => pick(Z, k, 82).length > 0, perc = has(82) && (!has(38) || (has(88) && !has(108)));   // the percussion preset also carries plain drums
+  const has = k => pick(Z, k, 82).length > 0, perc = isPerc(Z);   // the percussion preset also carries plain drums
+  side = []; sideState = '';
   const list = (perc ? PERC.concat(has(38) ? DRUMS.map(s => ({ ...s, hid: [], want: 1 })) : []) : DRUMS).filter(s => has(s.key)).map(s => ({ ...s, keys: [s.key, ...s.hid.filter(has)] }));
   const used = new Set(list.flatMap(s => s.keys)), std = !perc && list.length;
   const extra = []; for (let k = 0; k < 128; k++) if (!used.has(k) && has(k)) extra.push(k);
@@ -216,12 +249,13 @@ function choose(i) {
   const p = font.presets.find(p => p.i === +i);
   status(`${fname} · ${p.name} · ${kit.length} sounds on ${kit.reduce((a, s) => a + s.keys.length, 0)} notes · ${(font.bytes / 1e6).toFixed(1)} MB`);
   $('credit').textContent = font.info ? 'Sound credit from the file: ' + font.info : '';
-  knobs(); fills(); cur = barOf(false); draw(); soundsUI(); checks();
+  knobs(); fills(); cur = barOf(false); draw(); soundsUI(); checks(); needPerc();
 }
 // ---------- playing ----------
 function next(s) {                                              // which note a hit uses
   const n = s.keys.length; let k = 0;
-  if (st.rr && n > 1) do k = Math.floor(Math.random() * n); while (k === last[s.id]);
+  if (st.rr && s.id === 'sh' && n === 4) k = last[s.id] === undefined ? 0 : (last[s.id] + 1) % 4;      // shaker: forward, back, forward, back
+  else if (st.rr && n > 1) do k = Math.floor(Math.random() * n); while (k === last[s.id]);
   last[s.id] = k; return k;
 }
 const sub = id => by[id] ? id : (BACK[id] || []).find(x => by[x]);
@@ -229,7 +263,7 @@ function barOf(fill) {
   const P0 = PATS[st.pat], n = Object.values(P0.p)[0].length, out = {}; let miss = new Set();
   const put = (id, i, l) => { const q = sub(id); if (!q) { miss.add(id); return; } if (q !== id) miss.add(id); out[q] = out[q] || Array(n).fill(0); out[q][i] = Math.max(out[q][i], l); };
   const F = n === 12 ? F12 : F16, f = fill ? F[st.fill === 'turn' ? turn++ % F.length : +st.fill] : null;
-  for (const [src, a, b] of [[P0.p, 0, f ? f.from : n], [f ? f.p : {}, f ? f.from : n, n]]) for (const id in src) for (let i = a; i < b; i++) if (src[id][i] !== '.') put(id, i, +src[id][i]);
+  for (const [src, a, b] of [[P0.p, 0, f ? f.from : n], [f ? f.p : {}, f ? f.from : n, n]]) for (const id in src) for (let i = a; i < (src === P0.p && ISPERC.has(id) ? n : b); i++) if (src[id][i] !== '.') put(id, i, +src[id][i]);
   if (crash) { put('cr', 0, 5); if (by.kk) put('kk', 0, 5); const cr = sub('cr'); if (cr !== 'ch' && out.ch) out.ch[0] = 0; crash = false; }
   if (f) crash = true;
   return { n, out, fill: f && f.n, miss };
@@ -243,7 +277,7 @@ function tick() {
     for (const id in cur.out) {
       const l = cur.out[id][step]; if (!l) continue;
       const s = by[id], h = st.human, v = Math.max(1, Math.min(127, Math.round((LV[l - 1] + (h ? Math.random() * 10 - 5 : 0)) * st.feel / 100)));
-      const k = next(s); lamps[id] = k; P.hit(s.keys[k], v, nextT + (h && step ? Math.random() * .008 : 0), s.bus);
+      const k = next(s); lamps[id] = k; P.hit(s.keys[k], v, nextT + (h && step ? Math.random() * .008 : 0), s.bus, s.side);
     }
     evq.push({ t: nextT, step, lamps }); nextT += 60 / st.bpm * 4 / cur.n; if (++step >= cur.n) { step = 0; bar++; }
   }
@@ -263,18 +297,19 @@ function paint() {
   requestAnimationFrame(paint);
 }
 function draw(b = cur) {
-  const main = kit.filter(s => !s.extra), ids = (main.length > 12 ? main.filter(s => b.out[s.id] || PATS[st.pat].p[s.id]) : main).map(s => s.id), lanes = ids.length ? ids : kit.slice(0, 8).map(s => s.id);
+  const main = kit.filter(s => !s.extra), ids = (main.length > 12 ? main.filter(s => b.out[s.id] || PATS[st.pat].p[s.id]) : main).map(s => s.id), lanes = (ids.length ? ids : kit.slice(0, 8).map(s => s.id)).concat(side.filter(s => PATS[st.pat].p[s.id]).map(s => s.id));
   $('grid').innerHTML = lanes.map(id => { const s = by[id], a = b.out[id] || []; return `<div class="lane" data-id="${id}" style="--c:${s.c}"><b>${esc(s.name)}</b><div class="cells" style="grid-template-columns:repeat(${b.n},minmax(0,1fr))">${Array.from({ length: b.n }, (_, i) => `<i class="${i % (b.n / 4) ? '' : 'beat'}" style="--s:${a[i] || 0};--d:${a[i] ? 'block' : 'none'}"></i>`).join('')}</div><div class="lamps">${s.keys.map(() => '<u></u>').join('')}</div></div>`; }).join('');
+  if (sideState) return;
   const nm = DRUMS.concat(PERC).filter(s => b.miss.has(s.id)).map(s => s.name.toLowerCase());
-  $('sub').textContent = nm.length ? `This file has no ${nm.join(' or ')}, so another sound plays those hits.` : '';
+  $('sub').textContent = nm.length ? `This file has no ${nm.join(' or ')}, so those hits are left out or played by another sound.` : '';
 }
 // ---------- controls ----------
-$('pats').innerHTML = PATS.map((p, i) => `<button id="pat${i}" data-i="${i}">${p.n}</button>`).join('');
+PATS.forEach((p, i) => { $(Object.keys(p.p).some(id => ISPERC.has(id)) ? 'pats2' : 'pats').insertAdjacentHTML('beforeend', `<button id="pat${i}" data-i="${i}">${p.n}</button>`); });
 function patUI() { PATS.forEach((p, i) => $('pat' + i).setAttribute('aria-pressed', i === st.pat)); }
-$('pats').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } };
+$('pats').onclick = $('pats2').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; st.pat = +i; st.bpm = PATS[i].bpm; patUI(); knobs(); fills(); crash = false; step = 0; if (!playing && kit.length) { cur = barOf(false); draw(); } if (sideState === 'failed') sideState = ''; needPerc(); };
 function fills() { const F = Object.values(PATS[st.pat].p)[0].length === 12 ? F12 : F16; $('fill').innerHTML = '<option value="turn">All fills in turn</option>' + F.map((f, i) => `<option value="${i}">${f.n}</option>`).join(''); $('fill').value = st.fill; }
 function knobs() {
-  const buses = [...new Set(kit.filter(s => !s.extra).map(s => s.bus))], sg = v => (v > 0 ? '+' : '') + v + ' dB';
+  const buses = [...new Set(kit.filter(s => !s.extra).concat(side).map(s => s.bus))], sg = v => (v > 0 ? '+' : '') + v + ' dB';
   const K = [['bpm', 'Tempo', 50, 200, 1, st.bpm, v => v + ' BPM'], ['feel', 'Playing strength', 40, 125, 1, st.feel, v => v + '%'], ['vol', 'Volume', 0, 100, 1, st.vol, v => v + '%'], ...buses.map(b => ['t:' + b, b + ' level', -18, 12, 1, st.trim[b] || 0, sg])];
   $('knobs').innerHTML = K.map(k => `<label>${k[1]}<output id="o-${k[0]}">${k[6](k[5])}</output><input id="k-${k[0]}" type="range" min="${k[2]}" max="${k[3]}" step="${k[4]}" value="${k[5]}"></label>`).join('');
   K.forEach(k => { $('k-' + k[0]).oninput = e => { const v = +e.target.value; $('o-' + k[0]).textContent = k[6](v); if (k[0].startsWith('t:')) { st.trim[k[0].slice(2)] = v; P.setTrim(k[0].slice(2), v); } else { st[k[0]] = v; if (k[0] === 'vol') P.setVol(auto * v / 70); } }; });
@@ -416,7 +451,7 @@ function checks() {
 }
 $('copy').onclick = async () => { if (!report) return; const t = report(); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); } catch (e) { $('report').hidden = false; $('report').value = t; $('report').select(); } };
 // ---------- version and update ----------
-const VERSION = '1.8';                                          // keep the same as version.json
+const VERSION = '1.9';                                          // keep the same as version.json
 $('ver').textContent = 'Version ' + VERSION;
 const latest = async () => { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(); return String((await r.json()).version); };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
