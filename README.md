@@ -23,9 +23,9 @@ There is no build step. For each release, raise the version in **both** `version
 ## Credits
 The Crocell drums are made from **CrocellKit by DrumGizmo** ([drumgizmo.org](https://drumgizmo.org)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: mixed, level-matched and trimmed.
 
-`kit/percussion-2/` (61 General MIDI sounds) is made from **GeneralUser GS by S. Christian Collins**. Modified: level-matched and trimmed, with crafted variations.
+`kit/percussion-3/` (61 General MIDI sounds) is made from **GeneralUser GS by S. Christian Collins**. Modified: level-matched and trimmed, with crafted variations.
 
-`kit/trap-3/` (trap drums and trap percussion) is original: computed from sine waves, square waves and noise by `tools/trap.py`.
+`kit/trap-4/` (trap drums and trap percussion) is original: computed from sine waves, square waves and noise by `tools/trap.py`.
 
 `kit/studio-2/` (Studio, an acoustic-style kit) is original: calculated by the physical simulations in `tools/studio/` (drum heads, shells, snare wires, cymbal plates). No recordings are used. Its tone balance was set against measurements of real kits (`targets.pkl`: numbers, not audio).
 
