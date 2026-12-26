@@ -1,7 +1,7 @@
 // Keeps the app on the device so it opens without internet: fetched fresh when online, saved copy when not.
 // The built-in kit (kit/) is stored by the page itself, in pieces, and version.json must be current,
 // so this worker leaves both alone.
-const APP = 'kc-app-v11';
+const APP = 'kc-app-v12';
 const FILES = ['./', 'sf2.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(APP); await Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})));

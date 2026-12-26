@@ -25,4 +25,4 @@ The Crocell drums are made from **CrocellKit by DrumGizmo** ([drumgizmo.org](htt
 
 `kit/percussion-1/` (61 General MIDI sounds) is made from **GeneralUser GS by S. Christian Collins**. Modified: level-matched and trimmed, with crafted variations.
 
-`kit/trap-1/` (trap drums and trap percussion) is original: computed from sine waves, square waves and noise by `tools/trap.py`.
+`kit/trap-2/` (trap drums and trap percussion) is original: computed from sine waves, square waves and noise by `tools/trap.py`.
